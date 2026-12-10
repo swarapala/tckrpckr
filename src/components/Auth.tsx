@@ -1,3 +1,4 @@
+import Wordmark from './Wordmark';
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -74,19 +75,18 @@ const Auth: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-page flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo and Title */}
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-bold mb-3">
-            <span className="text-green-400">tckr</span>
-            <span className="text-red-400">pckr</span>
+          <h1 className="mb-3 flex justify-center">
+            <Wordmark size="lg" />
           </h1>
-          <p className="text-white/70 text-lg">AI-Powered Stock Analysis</p>
+          <p className="text-white/65 text-lg">Clear market data and plain-English research</p>
         </div>
 
         {/* Login Card */}
-        <div className="bg-black rounded-2xl p-8 border border-white/10 shadow-2xl">
+        <div className="bg-black rounded-2xl p-8 border border-white/10">
           <div className="flex gap-2 mb-6">
             <button
               onClick={() => {
@@ -99,7 +99,7 @@ const Auth: React.FC = () => {
                   : 'bg-white/5 text-white/75 hover:bg-white/10'
               }`}
             >
-              Login
+              Sign in
             </button>
             <button
               onClick={() => {
@@ -112,7 +112,7 @@ const Auth: React.FC = () => {
                   : 'bg-white/5 text-white/75 hover:bg-white/10'
               }`}
             >
-              Sign Up
+              Create account
             </button>
           </div>
           
@@ -134,7 +134,7 @@ const Auth: React.FC = () => {
             )}
             
             <div>
-              <label className="block Stext-sm font-medium text-white/80 mb-2">
+              <label className="block text-sm font-medium text-white/80 mb-2">
                 Email
               </label>
               <input
@@ -227,34 +227,18 @@ const Auth: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-white/10 hover:bg-white/20 disabled:bg-white/5 disabled:cursor-not-allowed text-white font-semibold py-3 px-4 rounded-lg transition-all duration-200 border border-white/20 hover:border-white/30"
+              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-onaccent font-semibold py-3 px-4 rounded-lg transition-colors"
             >
-              {loading ? 'Loading...' : isLogin ? 'Sign In' : 'Create Account'}
+              {loading ? 'Loading...' : isLogin ? 'Sign in' : 'Create account'}
             </button>
           </form>
         </div>
 
         {/* Features */}
-        <div className="mt-8 text-center">
-          <div className="flex items-center justify-center gap-6 text-sm text-white/65">
-            <div className="flex items-center gap-2">
-              <span className="text-green-400">✓</span>
-              <span>Real-time data</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-green-400">✓</span>
-              <span>AI insights</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-green-400">✓</span>
-              <span>Free forever</span>
-            </div>
-          </div>
-        </div>
 
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-white/60">
-          <p>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></p>
+          <p>© 2026 tckrpckr · Market data from Alpaca · Not financial advice</p>
         </div>
       </div>
 
@@ -262,7 +246,7 @@ const Auth: React.FC = () => {
       {showForgotPassword && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md w-full">
-            <h3 className="text-2xl font-bold mb-4">Reset Password</h3>
+            <h3 className="text-2xl font-bold mb-4">Reset your password</h3>
             
             {!resetSent ? (
               <form onSubmit={handlePasswordReset} className="space-y-4">
@@ -311,13 +295,13 @@ const Auth: React.FC = () => {
                     disabled={loading}
                     className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:bg-white/5 py-3 rounded-lg transition-colors"
                   >
-                    {loading ? 'Sending...' : 'Send Reset Link'}
+                    {loading ? 'Sending...' : 'Send reset link'}
                   </button>
                 </div>
               </form>
             ) : (
               <div className="text-center py-4">
-                <div className="text-6xl mb-4">✉️</div>
+                
                 <p className="text-white/80 mb-6">
                   Password reset email sent! Check your inbox and follow the instructions.
                 </p>

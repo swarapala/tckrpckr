@@ -1,7 +1,7 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { TrendingUp, TrendingDown, Activity } from 'lucide-react';
-import { fetchQuotes, fetchMovers, fetchSectors, ApiError } from '../services/api';
+import { useQuery, useQueries } from '@tanstack/react-query';
+import { fetchQuotes, fetchMovers, fetchSectors, fetchStockData, ApiError } from '../services/api';
+import Sparkline from './Sparkline';
 
 const INDEX_FUNDS = [
   { name: 'S&P 500', symbol: 'SPY' },
@@ -16,14 +16,23 @@ const MarketOverview: React.FC = () => {
     queryFn: () => fetchQuotes(INDEX_FUNDS.map((i) => i.symbol)),
     refetchInterval: 60000,
   });
+  // Latest session's 5-minute prices for each index fund, drawn as sparklines
+  const intraday = useQueries({
+    queries: INDEX_FUNDS.map((fund) => ({
+      queryKey: ['historical', fund.symbol, '1D'],
+      queryFn: () => fetchStockData(fund.symbol, '1D'),
+      refetchInterval: 5 * 60000,
+    })),
+  });
   const moversQuery = useQuery({ queryKey: ['movers'], queryFn: fetchMovers, refetchInterval: 5 * 60000 });
   const sectorsQuery = useQuery({ queryKey: ['sectors'], queryFn: fetchSectors, refetchInterval: 60000 });
 
   const loading = indicesQuery.isLoading;
-  const indices = INDEX_FUNDS.map((fund) => {
+  const indices = INDEX_FUNDS.map((fund, i) => {
     const q = indicesQuery.data?.find((d) => d.symbol === fund.symbol);
     return {
       ...fund,
+      spark: (intraday[i].data || []).map((p) => p.close),
       price: q?.price ?? null,
       change: q?.change ?? 0,
       changePercent: (q?.changePercent ?? 0) * 100,
@@ -45,7 +54,7 @@ const MarketOverview: React.FC = () => {
       {/* Major Indices */}
       <div>
         <h2 className="text-2xl font-bold mb-4 flex items-center gap-3">
-          Major Indices
+          Major indexes
           {loading && <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-emerald-600"></div>}
         </h2>
         {indicesQuery.error && <p className="text-white/75 mb-4">{errorText(indicesQuery.error)}</p>}
@@ -54,26 +63,22 @@ const MarketOverview: React.FC = () => {
           {indices.map((index) => (
             <div
               key={index.symbol}
-              className="bg-black rounded-xl p-6 border border-white/10 hover:border-white/15 transition-colors"
+              className="panel-ticks bg-black rounded-xl border border-white/10 hover:border-white/20 transition-colors overflow-hidden"
             >
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-sm text-white/75">{index.name}</div>
-                <span className="px-2 py-1 bg-white/5 rounded text-sm font-semibold">
-                  {index.symbol}
-                </span>
-              </div>
-              <div className="text-2xl font-bold mb-2">${index.price!.toFixed(2)}</div>
-              <div
-                className={`flex items-center gap-2 ${
-                  index.change >= 0 ? 'text-green-400' : 'text-red-400'
-                }`}
-              >
-                {index.change >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-                <span className="font-semibold">
-                  {index.change >= 0 ? '+' : ''}
+              <div className="px-5 pt-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-white/75">{index.name}</div>
+                  <span className="font-mono text-xs text-white/60 tracking-wider">{index.symbol}</span>
+                </div>
+                <div className="font-mono text-2xl font-medium tracking-tight">{index.price!.toFixed(2)}</div>
+                <div className={`font-mono text-sm mt-1 ${index.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                  {index.change >= 0 ? '▲ +' : '▼ '}
                   {index.change.toFixed(2)} ({index.change >= 0 ? '+' : ''}
                   {index.changePercent.toFixed(2)}%)
-                </span>
+                </div>
+              </div>
+              <div className="mt-3">
+                <Sparkline values={index.spark} up={index.change >= 0} height={44} />
               </div>
             </div>
           ))}
@@ -84,11 +89,10 @@ const MarketOverview: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gainers */}
         <div className="bg-black rounded-xl p-6 border border-white/10">
-          <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp className="text-green-400" />
-            Top Gainers
+          <h3 className="section-label mb-3">
+            Top gainers
           </h3>
-          <div className="space-y-3">
+          <div>
             {moversQuery.error && <p className="text-white/75">{errorText(moversQuery.error)}</p>}
             {!moversQuery.error && !moversQuery.isLoading && topMovers.gainers.length === 0 && (
               <p className="text-white/75">No data yet today.</p>
@@ -96,14 +100,14 @@ const MarketOverview: React.FC = () => {
             {topMovers.gainers.map((stock) => (
               <div
                 key={stock.symbol}
-                className="flex items-center justify-between p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors"
+                className="flex items-center justify-between py-2.5 border-b border-white/10 last:border-b-0"
               >
                 <div>
-                  <div className="font-semibold">{stock.symbol}</div>
+                  <div className="font-mono font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right">
-                  <div className="font-semibold">${stock.price.toFixed(2)}</div>
-                  <div className="text-sm text-green-400 font-semibold">
+                <div className="text-right flex items-baseline gap-4 font-mono">
+                  <div>{stock.price.toFixed(2)}</div>
+                  <div className="text-green-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
                     +{stock.change.toFixed(2)} (+{stock.changePercent.toFixed(2)}%)
                   </div>
                 </div>
@@ -114,11 +118,10 @@ const MarketOverview: React.FC = () => {
 
         {/* Losers */}
         <div className="bg-black rounded-xl p-6 border border-white/10">
-          <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-            <TrendingDown className="text-red-400" />
-            Top Losers
+          <h3 className="section-label mb-3">
+            Top losers
           </h3>
-          <div className="space-y-3">
+          <div>
             {moversQuery.error && <p className="text-white/75">{errorText(moversQuery.error)}</p>}
             {!moversQuery.error && !moversQuery.isLoading && topMovers.losers.length === 0 && (
               <p className="text-white/75">No data yet today.</p>
@@ -126,14 +129,14 @@ const MarketOverview: React.FC = () => {
             {topMovers.losers.map((stock) => (
               <div
                 key={stock.symbol}
-                className="flex items-center justify-between p-3 bg-white/5 rounded-lg hover:bg-white/10 transition-colors"
+                className="flex items-center justify-between py-2.5 border-b border-white/10 last:border-b-0"
               >
                 <div>
-                  <div className="font-semibold">{stock.symbol}</div>
+                  <div className="font-mono font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right">
-                  <div className="font-semibold">${stock.price.toFixed(2)}</div>
-                  <div className="text-sm text-red-400 font-semibold">
+                <div className="text-right flex items-baseline gap-4 font-mono">
+                  <div>{stock.price.toFixed(2)}</div>
+                  <div className="text-red-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
                     {stock.change.toFixed(2)} ({stock.changePercent.toFixed(2)}%)
                   </div>
                 </div>
@@ -145,19 +148,18 @@ const MarketOverview: React.FC = () => {
 
       {/* Sector Performance */}
       <div className="bg-black rounded-xl p-6 border border-white/10">
-        <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-          <Activity className="text-white/80" />
-          Sector Performance
+        <h3 className="section-label mb-3">
+          Sector performance
         </h3>
         <p className="text-white/75 mb-4">Today's change for each S&amp;P sector fund.</p>
         {sectorsQuery.error && <p className="text-white/75">{errorText(sectorsQuery.error)}</p>}
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {sectorPerformance.map((sector) => (
             <div key={sector.symbol}>
               <div className="flex items-center justify-between mb-2">
-                <span className="font-medium">{sector.name} <span className="text-white/75">({sector.symbol})</span></span>
+                <span className="font-medium">{sector.name} <span className="font-mono text-sm text-white/50 ml-1">{sector.symbol}</span></span>
                 <span
-                  className={`text-sm font-semibold ${
+                  className={`font-mono text-sm ${
                     sector.changePercent >= 0 ? 'text-green-400' : 'text-red-400'
                   }`}
                 >
@@ -165,15 +167,15 @@ const MarketOverview: React.FC = () => {
                   {sector.changePercent.toFixed(2)}%
                 </span>
               </div>
-              <div className="relative w-full bg-white/5 rounded-full h-2">
+              <div className="relative w-full bg-white/5 h-1.5">
                 <div
-                  className={`absolute h-2 rounded-full ${sector.changePercent >= 0 ? 'bg-emerald-500' : 'bg-red-400'} transition-all duration-500`}
+                  className={`absolute h-1.5 ${sector.changePercent >= 0 ? 'bg-green-400' : 'bg-red-400'} transition-all duration-500`}
                   style={{
                     width: `${(Math.abs(sector.changePercent) / maxSectorMove) * 50}%`,
                     left: sector.changePercent >= 0 ? '50%' : `${50 - (Math.abs(sector.changePercent) / maxSectorMove) * 50}%`,
                   }}
                 ></div>
-                <div className="absolute left-1/2 top-0 w-px h-2 bg-white/20"></div>
+                <div className="absolute left-1/2 -top-1 w-px h-3.5 bg-white/30"></div>
               </div>
             </div>
           ))}

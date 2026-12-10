@@ -109,6 +109,15 @@ export const fetchMovers = () =>
 
 export const fetchSectors = () => get<Sector[]>('/market/sectors');
 
+export interface MarketClock {
+  isOpen: boolean;
+  nextOpen: string;
+  nextClose: string;
+  timestamp: string;
+}
+
+export const fetchMarketClock = () => get<MarketClock>('/market/clock');
+
 export const fetchNews = (category = 'general') => get<NewsArticle[]>('/news', { category });
 
 export const chatWithAI = async (message: string): Promise<{ response: string }> => {

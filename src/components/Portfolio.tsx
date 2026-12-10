@@ -263,7 +263,7 @@ const Portfolio: React.FC = () => {
           </div>
         ) : (
           <div className="text-center py-12">
-            <div className="text-6xl mb-4">📊</div>
+            
             <h3 className="text-xl font-semibold mb-2">No positions yet</h3>
             <p className="text-white/75 mb-6">Start building your portfolio by adding your first position</p>
             <button

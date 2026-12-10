@@ -62,9 +62,9 @@ const ResetPassword: React.FC = () => {
 
   if (!validLink) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
         <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md w-full text-center">
-          <div className="text-6xl mb-4">⚠️</div>
+          
           <h2 className="text-2xl font-bold mb-2">Invalid Reset Link</h2>
           <p className="text-white/75 mb-6">
             This password reset link is invalid or has expired. Redirecting...
@@ -76,9 +76,9 @@ const ResetPassword: React.FC = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
         <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md w-full text-center">
-          <div className="text-6xl mb-4">✅</div>
+          
           <h2 className="text-2xl font-bold mb-2">Password Reset Successful!</h2>
           <p className="text-white/75 mb-6">
             Your password has been updated. Redirecting to login...
@@ -89,7 +89,7 @@ const ResetPassword: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-page flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -101,7 +101,7 @@ const ResetPassword: React.FC = () => {
         </div>
 
         {/* Reset Form */}
-        <div className="bg-black rounded-2xl p-8 border border-white/10 shadow-2xl">
+        <div className="bg-black rounded-2xl p-8 border border-white/10">
           <h2 className="text-2xl font-bold mb-6">Create New Password</h2>
 
           <form onSubmit={handleResetPassword} className="space-y-4">

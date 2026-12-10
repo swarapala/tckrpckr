@@ -109,8 +109,7 @@ const Watchlist: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold flex items-center gap-3">
-            <Star className="text-yellow-400" fill="currentColor" />
-            My Watchlist
+            Watchlist
           </h2>
           <p className="text-white/75 mt-2">Track your favorite stocks in real-time</p>
         </div>
@@ -200,7 +199,7 @@ const Watchlist: React.FC = () => {
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-black border border-white/10 rounded-2xl p-6 max-w-md w-full">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold">Add to Watchlist</h3>
+              <h3 className="text-xl font-bold">Add to watchlist</h3>
               <button
                 onClick={() => {
                   setShowAddModal(false);

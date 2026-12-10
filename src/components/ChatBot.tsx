@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Sparkles } from 'lucide-react';
+import { Send, Bot, User } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { chatWithAI, ApiError } from '../services/api';
 
@@ -60,7 +60,7 @@ const ChatBot: React.FC = () => {
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: `⚠️ ${(error as ApiError).message}`,
+        content: (error as ApiError).message,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errorMessage]);
@@ -70,10 +70,10 @@ const ChatBot: React.FC = () => {
   };
 
   const quickQuestions = [
-    { text: "📊 Best tech stocks to invest in?", emoji: "💻" },
-    { text: "📖 Explain P/E ratio", emoji: "📚" },
-    { text: "🎯 How to diversify my portfolio?", emoji: "🌐" },
-    { text: "📞 Calls vs Puts explained", emoji: "🤔" },
+    'What does a P/E ratio tell me?',
+    'How should a retirement portfolio be diversified?',
+    'What moved the market this week?',
+    'How do dividend stocks compare with bonds?',
   ];
 
   return (
@@ -81,11 +81,10 @@ const ChatBot: React.FC = () => {
       {/* Header */}
       <div className="bg-black rounded-xl p-6 border border-white/10">
         <h2 className="text-3xl font-bold flex items-center gap-3 mb-2">
-          <Sparkles className="text-white/80" />
-          AI Financial Assistant
+          Research assistant
         </h2>
         <p className="text-white/75">
-          💡 Powered by Claude - Ask me anything about stocks, investing, and market analysis
+          Ask about a company, a market term, or recent news. Answers come from Claude, an AI model, and can be wrong.
         </p>
       </div>
 
@@ -103,7 +102,7 @@ const ChatBot: React.FC = () => {
                 className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
                   message.role === 'user'
                     ? 'bg-emerald-700 text-onaccent'
-                    : 'bg-gradient-to-br from-emerald-800 to-emerald-900'
+                    : 'bg-white/10 text-white/80'
                 }`}
               >
                 {message.role === 'user' ? <User size={20} /> : <Bot size={20} />}
@@ -115,10 +114,10 @@ const ChatBot: React.FC = () => {
                 }`}
               >
                 <div
-                  className={`inline-block rounded-2xl px-6 py-4 ${
+                  className={`inline-block rounded-lg px-5 py-4 ${
                     message.role === 'user'
                       ? 'bg-emerald-700 text-onaccent'
-                      : 'bg-white/5 text-slate-100'
+                      : 'bg-white/5 text-white'
                   }`}
                 >
                   {message.role === 'assistant' ? (
@@ -127,7 +126,7 @@ const ChatBot: React.FC = () => {
                         components={{
                           p: ({children}) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
                           strong: ({children}) => <strong className="text-white/70 font-semibold">{children}</strong>,
-                          em: ({children}) => <em className="text-purple-300">{children}</em>,
+                          em: ({children}) => <em>{children}</em>,
                           ul: ({children}) => <ul className="list-disc ml-4 mb-3 space-y-1">{children}</ul>,
                           ol: ({children}) => <ol className="list-decimal ml-4 mb-3 space-y-1">{children}</ol>,
                           li: ({children}) => <li className="leading-relaxed">{children}</li>,
@@ -143,7 +142,7 @@ const ChatBot: React.FC = () => {
                           ),
                           h1: ({children}) => <h1 className="text-xl font-bold mb-2 text-white/70">{children}</h1>,
                           h2: ({children}) => <h2 className="text-lg font-bold mb-2 text-white/70">{children}</h2>,
-                          h3: ({children}) => <h3 className="text-base font-bold mb-2 text-purple-300">{children}</h3>,
+                          h3: ({children}) => <h3 className="text-base font-bold mb-2 text-white">{children}</h3>,
                           blockquote: ({children}) => (
                             <blockquote className="border-l-4 border-emerald-600 pl-4 italic my-3 text-white/80">
                               {children}
@@ -170,10 +169,10 @@ const ChatBot: React.FC = () => {
 
           {isLoading && (
             <div className="flex gap-4">
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-purple-600 to-emerald-800 flex items-center justify-center">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white/10 text-white/80 flex items-center justify-center">
                 <Bot size={20} />
               </div>
-              <div className="bg-white/5 rounded-2xl px-6 py-4">
+              <div className="bg-white/5 rounded-lg px-5 py-4">
                 <div className="flex gap-2 items-center">
                   <div className="w-2 h-2 bg-white rounded-full animate-bounce"></div>
                   <div
@@ -196,16 +195,15 @@ const ChatBot: React.FC = () => {
         {/* Quick Questions */}
         {messages.length === 1 && (
           <div className="border-t border-white/10 p-4 bg-black">
-            <div className="text-sm text-white/75 mb-3">💡 Quick questions to get started:</div>
+            <div className="text-sm text-white/75 mb-3">Try asking</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {quickQuestions.map((question, idx) => (
                 <button
                   key={idx}
-                  onClick={() => setInput(question.text)}
-                  className="text-left text-sm bg-white/5 hover:bg-white/10 rounded-lg px-4 py-3 transition-colors flex items-center gap-2"
+                  onClick={() => setInput(question)}
+                  className="text-left text-sm border border-white/10 hover:bg-white/5 rounded-lg px-4 py-3 transition-colors"
                 >
-                  <span className="text-lg">{question.emoji}</span>
-                  <span>{question.text}</span>
+                  {question}
                 </button>
               ))}
             </div>
@@ -220,7 +218,7 @@ const ChatBot: React.FC = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
-              placeholder="💬 Ask about stocks, market trends, or investing strategies..."
+              placeholder="Ask about a stock, a term, or the market"
               className="flex-1 bg-white/5 border border-white/15 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               disabled={isLoading}
             />
@@ -233,7 +231,7 @@ const ChatBot: React.FC = () => {
             </button>
           </div>
           <div className="text-sm text-white/60 mt-2">
-            ⚠️ AI responses are for informational purposes only and should not be considered financial advice.
+            For information only, not financial advice. Check important figures before acting on them.
           </div>
         </div>
       </div>

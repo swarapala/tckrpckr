@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Settings from './Settings';
-import { TrendingUp, BarChart3, BookOpen, MessageSquare, Settings as SettingsIcon, Search, Filter, Star } from 'lucide-react';
+import { TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star } from 'lucide-react';
 import MarketOverview from './MarketOverview';
 import News from './News';
 import ChatBot from './ChatBot';
@@ -11,6 +11,9 @@ import { useAuth } from '../contexts/AuthContext';
 import Watchlist from './Watchlist';
 import { useResolvedTheme } from '../lib/preferences';
 import { APP_VERSION } from '../lib/version';
+import Wordmark from './Wordmark';
+import MarketStatus from './MarketStatus';
+import TickerTape from './TickerTape';
 
 
 type View = 'market' | 'analysis' | 'portfolio' | 'news' | 'chat' | 'screener' | 'watchlist' | 'settings';
@@ -30,13 +33,13 @@ const Dashboard: React.FC = () => {
     };
   }, [theme]);
   const navigationItems = [
-    { id: 'market' as View, label: 'Market', icon: TrendingUp },
-    { id: 'analysis' as View, label: 'Analysis', icon: BarChart3 },
-    { id: 'portfolio' as View, label: 'Portfolio', icon: BookOpen },
-    { id: 'news' as View, label: 'News', icon: BookOpen },
-    { id: 'chat' as View, label: 'AI Assistant', icon: MessageSquare },
-    { id: 'screener' as View, label: 'Screener', icon: Filter },
-    { id: 'watchlist' as View, label: 'Watchlist', icon: Star },
+    { id: 'market' as View, label: 'Market', icon: TrendingUp, key: '1' },
+    { id: 'analysis' as View, label: 'Analysis', icon: BarChart3, key: '2' },
+    { id: 'portfolio' as View, label: 'Portfolio', icon: Briefcase, key: '3' },
+    { id: 'news' as View, label: 'News', icon: Newspaper, key: '4' },
+    { id: 'chat' as View, label: 'Research assistant', icon: MessageSquare, key: '5' },
+    { id: 'screener' as View, label: 'Screener', icon: Filter, key: '6' },
+    { id: 'watchlist' as View, label: 'Watchlist', icon: Star, key: '7' },
   ];
 
   // Keyboard shortcuts
@@ -69,6 +72,9 @@ const Dashboard: React.FC = () => {
           break;
         case '6':
           setCurrentView('screener');
+          break;
+        case '7':
+          setCurrentView('watchlist');
           break;
         case 's':
           setCurrentView('settings');
@@ -108,15 +114,14 @@ const Dashboard: React.FC = () => {
     ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
   `}
 >
-        <div className="p-6 border-b border-white/10">
-          <h1 className="text-2xl font-bold">
-            <span className="text-green-400">tckr</span>
-            <span className="text-red-400">pckr</span>
+        <div className="px-5 py-5 border-b border-white/10">
+          <h1>
+            <Wordmark />
           </h1>
-          <p className="text-sm text-white/75 mt-1">AI-Powered Stock Analysis</p>
+          <p className="text-sm text-white/60 mt-2">Stock research</p>
         </div>
         
-        <nav className="flex-1 p-4">
+        <nav className="flex-1 px-3 py-4">
           {navigationItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -127,14 +132,15 @@ const Dashboard: React.FC = () => {
                   setSidebarOpen(false); // Close sidebar on mobile when item clicked
                 }}
                 aria-current={currentView === item.id ? 'page' : undefined}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-2 transition-colors ${
-  currentView === item.id
-    ? 'bg-black text-white border border-white/30'
-    : 'text-white/75 hover:bg-black/50 hover:text-white/90'
-}`}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 mb-0.5 border-l-2 transition-colors ${
+                  currentView === item.id
+                    ? 'border-emerald-600 bg-white/5 text-white'
+                    : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
+                }`}
               >
-                <Icon size={20} />
-                <span className="font-medium">{item.label}</span>
+                <Icon size={18} strokeWidth={1.75} />
+                <span className="flex-1 text-left">{item.label}</span>
+                <kbd className="font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5">{item.key}</kbd>
               </button>
             );
           })}
@@ -147,14 +153,15 @@ const Dashboard: React.FC = () => {
               setSidebarOpen(false);
             }}
             aria-current={currentView === 'settings' ? 'page' : undefined}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+            className={`w-full flex items-center gap-3 px-3 py-2.5 border-l-2 transition-colors ${
               currentView === 'settings'
-                ? 'bg-black text-white border border-white/30'
-                : 'text-white/75 hover:bg-black/50 hover:text-white/90'
+                ? 'border-emerald-600 bg-white/5 text-white'
+                : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <SettingsIcon size={20} />
-            <span className="font-medium">Settings</span>
+            <SettingsIcon size={18} strokeWidth={1.75} />
+            <span className="flex-1 text-left">Settings</span>
+            <kbd className="font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5">S</kbd>
           </button>
         </div>
       </aside>
@@ -163,19 +170,19 @@ const Dashboard: React.FC = () => {
       <main className="flex-1 overflow-hidden flex flex-col">
         {/* Top Bar */}
 <header className="min-h-16 py-2 gap-4 border-b border-white/10 flex items-center justify-between px-6 bg-chrome">
-          <div className="flex items-center gap-4 flex-1 max-w-2xl">
-            <Search className="text-white/75" size={20} />
+          <div className="relative flex items-center gap-4 flex-1 min-w-[14rem] max-w-2xl">
+            <Search className="text-white/60" size={18} strokeWidth={1.75} />
             <input
               type="text"
-              placeholder="Look up a stock by ticker (e.g. AAPL), then press Enter"
+              placeholder="Look up a ticker, like AAPL, and press Enter"
               aria-label="Look up a stock by ticker"
-              className="flex-1 bg-white/5 border border-white/15 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+              className="flex-1 bg-white/5 border border-white/15 rounded-lg pl-4 pr-10 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               onKeyPress={(e) => {
   if (e.key === 'Enter') {
     const value = e.currentTarget.value.toUpperCase().trim();
     if (value) {
       if (value.length > 5) {
-        alert('⚠️ Ticker symbols are usually 1-5 characters (e.g., AAPL, MSFT)');
+        alert('Ticker symbols are usually 1 to 5 letters, for example AAPL or MSFT.');
         return;
       }
       setSelectedTicker(value);
@@ -185,17 +192,21 @@ const Dashboard: React.FC = () => {
   }
 }}
             />
+            <kbd aria-hidden="true" className="hidden sm:block absolute right-3 font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5 pointer-events-none">/</kbd>
           </div>
+          <MarketStatus />
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-3">
-  <div className="w-8 h-8 rounded-full bg-white/20"></div>
-  <div className="text-sm">
+  <div aria-hidden="true" className="w-8 h-8 rounded-full bg-white/10 text-white/80 text-sm font-medium flex items-center justify-center">
+    {(user?.user_metadata?.full_name || user?.email || 'U').trim().charAt(0).toUpperCase()}
+  </div>
+  <div className="text-sm hidden xl:block">
     <div className="font-medium">{user?.user_metadata?.full_name || 'User'}</div>
     <div className="text-sm text-white/75">{user?.email}</div>
   </div>
   <button
     onClick={signOut}
-    className="ml-2 px-3 py-1 text-sm bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors"
+    className="ml-2 px-3 py-1.5 text-sm whitespace-nowrap border border-white/15 hover:bg-white/5 text-white/80 rounded-lg transition-colors"
   >
     Sign out
   </button>
@@ -203,8 +214,15 @@ const Dashboard: React.FC = () => {
           </div>
         </header>
 
+        <TickerTape
+          onSelect={(symbol) => {
+            setSelectedTicker(symbol);
+            setCurrentView('analysis');
+          }}
+        />
+
         {/* Content Area */}
-        <div className="flex-1 overflow-auto p-6">
+        <div className="flex-1 overflow-auto p-6 grid-backdrop">
           {currentView === 'market' && <MarketOverview />}
           {currentView === 'analysis' && (
             <StockAnalysis 
@@ -221,14 +239,14 @@ const Dashboard: React.FC = () => {
         </div>
         
         {/* Footer */}
-        <footer className="border-t border-white/10 bg-chrome px-6 py-4">
-          <div className="flex items-center justify-between text-sm text-white/75">
+        <footer className="border-t border-white/10 bg-chrome px-6 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-white/75">
             <div className="flex items-center gap-4">
-              <span>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></span>              
-              <span className="text-white/60">•</span>
-              <span>v{APP_VERSION} Beta</span>
-              <span className="text-white/60">•</span>
-              <span className="text-white/60 text-sm">Press "/" to search, 1-6 for navigation</span>
+              <span>© 2026 tckrpckr</span>
+              <span className="text-white/60">·</span>
+              <span className="font-mono">v{APP_VERSION} beta</span>
+              <span className="text-white/60">·</span>
+              <span className="text-white/60 text-sm hidden md:inline">Press / to search, 1–7 to switch pages</span>
             </div>
             <div className="flex items-center gap-4">
               <a href="#" className="hover:text-white/90 transition-colors">Terms</a>

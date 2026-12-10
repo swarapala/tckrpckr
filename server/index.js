@@ -416,6 +416,21 @@ app.get('/api/market/sectors', async (req, res) => {
   }
 });
 
+// Whether US markets are open right now (Alpaca's clock accounts for holidays and early closes)
+app.get('/api/market/clock', async (req, res) => {
+  try {
+    const clock = await cached('clock', 30 * 1000, () => alpaca.getClock());
+    res.json({
+      isOpen: !!clock.is_open,
+      nextOpen: clock.next_open,
+      nextClose: clock.next_close,
+      timestamp: clock.timestamp,
+    });
+  } catch (error) {
+    providerError(res, 'Market clock', error);
+  }
+});
+
 // Market news from Finnhub
 const NEWS_CATEGORIES = new Set(['general', 'forex', 'crypto', 'merger']);
 

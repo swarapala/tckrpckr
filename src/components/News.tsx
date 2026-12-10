@@ -68,8 +68,7 @@ const News: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold flex items-center gap-3">
-            <Newspaper className="text-white/80" />
-            Market News
+            Market news
           </h2>
           <p className="text-white/75 mt-2">
             Stay updated with the latest financial news from Finnhub
