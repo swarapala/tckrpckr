@@ -160,7 +160,7 @@ const Screener: React.FC = () => {
       case 'price':
       case 'week52Low':
       case 'week52High':
-        return `$${value.toFixed(2)}`;
+        return value.toFixed(2);
       case 'changePercent':
         return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
       case 'volume':
@@ -195,8 +195,8 @@ const Screener: React.FC = () => {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-emerald-600 mx-auto mb-4"></div>
-          <p className="text-xl text-white/80">Loading stocks...</p>
+          <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
+          <p className="font-mono text-white/80">Loading stocks…</p>
           <p className="text-white/75 mt-2">Fetching data for 100 large US companies</p>
         </div>
       </div>
@@ -206,8 +206,8 @@ const Screener: React.FC = () => {
 if (!loading && stocks.length === 0) {
   return (
     <div className="flex items-center justify-center h-full">
-      <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md text-center">
-        <h2 className="text-2xl font-bold mb-2">No Stocks Loaded</h2>
+      <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md text-center">
+        <h2 className="text-2xl font-bold mb-2">Stocks couldn't be loaded</h2>
         <p className="text-white/75 mb-6">
           {loadError || "We couldn't load stock data. Please try again."}
         </p>
@@ -215,7 +215,7 @@ if (!loading && stocks.length === 0) {
           onClick={loadStocks}
           className="bg-emerald-700 hover:bg-emerald-800 text-onaccent px-6 py-3 rounded-lg transition-colors"
         >
-          Try Again
+          Try again
         </button>
       </div>
     </div>
@@ -225,33 +225,34 @@ if (!loading && stocks.length === 0) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold">Stock Screener</h2>
-          <p className="text-white/75 mt-2">
-            {filteredAndSortedStocks.length} large US companies · click a column heading to sort
+          <h2 className="text-2xl font-bold">Screener</h2>
+          <p className="text-white/75 mt-1">
+            <span className="font-mono text-white">{filteredAndSortedStocks.length}</span> large US companies · select a column heading to sort
           </p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={loadStocks}
-            className="flex items-center gap-2 bg-white/5 hover:bg-white/10 px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center gap-2 border border-white/15 hover:bg-white/5 px-4 py-2 rounded-lg transition-colors"
           >
-            <RefreshCw size={18} />
+            <RefreshCw size={16} />
             Refresh
           </button>
           <button
             onClick={() => setShowColumnPicker(!showColumnPicker)}
-            className="flex items-center gap-2 bg-white/5 hover:bg-white/10 px-4 py-2 rounded-lg transition-colors"
+            aria-pressed={showColumnPicker}
+            className={`flex items-center gap-2 border px-4 py-2 rounded-lg transition-colors ${showColumnPicker ? 'border-emerald-600 bg-white/5' : 'border-white/15 hover:bg-white/5'}`}
           >
-            <Eye size={18} />
+            <Eye size={16} />
             Columns
           </button>
           <button
             onClick={exportToCSV}
             className="flex items-center gap-2 bg-emerald-700 text-onaccent hover:bg-emerald-800 px-4 py-2 rounded-lg transition-colors"
           >
-            <Download size={18} />
+            <Download size={16} />
             Export CSV
           </button>
         </div>
@@ -260,7 +261,7 @@ if (!loading && stocks.length === 0) {
       {/* Column Picker */}
       {showColumnPicker && (
         <div className="bg-black rounded-xl p-6 border border-white/10">
-          <h3 className="text-lg font-semibold mb-4">Customize Columns</h3>
+          <h3 className="section-label mb-4">Columns</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {Object.entries(
               allColumns.reduce((acc, col) => {
@@ -270,7 +271,7 @@ if (!loading && stocks.length === 0) {
               }, {} as Record<string, typeof allColumns>)
             ).map(([category, cols]) => (
               <div key={category}>
-                <div className="text-sm font-semibold text-white/75 mb-2">{category}</div>
+                <div className="text-sm font-medium text-white/60 mb-2">{category}</div>
                 <div className="space-y-2">
                   {cols.map(col => (
                     <label key={col.key} className="flex items-center gap-2 cursor-pointer">
@@ -278,7 +279,7 @@ if (!loading && stocks.length === 0) {
                         type="checkbox"
                         checked={visibleColumns.has(col.key)}
                         onChange={() => toggleColumn(col.key)}
-                        className="rounded"
+                        className="w-4 h-4 accent-emerald-700"
                       />
                       <span className="text-sm">{col.label}</span>
                     </label>
@@ -292,10 +293,7 @@ if (!loading && stocks.length === 0) {
 
       {/* Filters */}
       <div className="bg-black rounded-xl p-6 border border-white/10">
-        <div className="flex items-center gap-2 mb-4">
-          <Filter size={18} className="text-white/80" />
-          <h3 className="text-lg font-semibold">Filters</h3>
-        </div>
+        <h3 className="section-label mb-4">Filters</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
           <div>
             <label className="block text-sm text-white/75 mb-2">Search</label>
@@ -305,40 +303,40 @@ if (!loading && stocks.length === 0) {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value.toUpperCase())}
-                placeholder="Ticker..."
+                placeholder="AAPL"
                 autoComplete="off"
                 className="w-full bg-white/5 border border-white/15 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               />
             </div>
           </div>
           <div>
-            <label className="block text-sm text-white/75 mb-2">Min Price</label>
+            <label className="block text-sm text-white/75 mb-2">Minimum price ($)</label>
             <input
               type="number"
               value={filters.minPrice}
               onChange={(e) => setFilters({...filters, minPrice: e.target.value})}
-              placeholder="$0"
+              placeholder="0"
               className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-emerald-600"
             />
           </div>
           <div>
-            <label className="block text-sm text-white/75 mb-2">Max Price</label>
+            <label className="block text-sm text-white/75 mb-2">Maximum price ($)</label>
             <input
               type="number"
               value={filters.maxPrice}
               onChange={(e) => setFilters({...filters, maxPrice: e.target.value})}
-              placeholder="$1000"
+              placeholder="1000"
               className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-emerald-600"
             />
           </div>
         </div>
       </div>
 
-      {/* Table - same as before, keeping your existing table code */}
+      {/* Results */}
       <div className="bg-black rounded-xl border border-white/10 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-white/5">
+            <thead className="border-b border-white/10">
               <tr>
                 {Array.from(visibleColumns).map(column => {
                   const colDef = allColumns.find(c => c.key === column);
@@ -346,39 +344,34 @@ if (!loading && stocks.length === 0) {
                     <th
                       key={column}
                       onClick={() => handleSort(column)}
-                      className="text-left px-4 py-3 text-sm font-semibold text-white/80 cursor-pointer hover:bg-white/10 transition-colors"
+                      aria-sort={sortColumn === column ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
+                      className={`section-label px-4 py-3 cursor-pointer hover:bg-white/5 transition-colors whitespace-nowrap ${column === 'ticker' ? 'text-left' : 'text-right'} ${sortColumn === column ? '!text-emerald-400' : ''}`}
                     >
-                      <div className="flex items-center gap-2">
-                        {colDef?.label}
-                        {sortColumn === column && (
-                          sortDirection === 'asc' ? <TrendingUp size={14} /> : <TrendingDown size={14} />
-                        )}
-                      </div>
+                      {colDef?.label}
+                      <span className="ml-1 inline-block w-3">{sortColumn === column ? (sortDirection === 'asc' ? '▲' : '▼') : ''}</span>
                     </th>
                   );
                 })}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="font-mono">
               {filteredAndSortedStocks.map((stock, idx) => (
                 <tr
                   key={stock.ticker}
-                  className={`border-t border-white/10 hover:bg-white/5 transition-colors cursor-pointer ${
-                    idx % 2 === 0 ? 'bg-black' : 'bg-black'
-                  }`}
+                  className={`border-b border-white/5 hover:bg-white/5 transition-colors ${idx % 2 === 1 ? 'bg-white/[0.02]' : ''}`}
                 >
                   {Array.from(visibleColumns).map(column => (
-                    <td key={column} className="px-4 py-3 text-sm">
+                    <td key={column} className={`px-4 py-2.5 text-sm ${column === 'ticker' ? 'text-left' : 'text-right'}`}>
                       {column === 'ticker' ? (
-                        <span className="font-semibold text-white/80">{stock[column]}</span>
+                        <span className="font-medium text-white">{stock[column]}</span>
                       ) : (
                         <span className={
-                          column === 'currentToHigh' && stock[column]! < 0.7 ? 'text-red-400 font-semibold' :
+                          column === 'currentToHigh' && stock[column]! < 0.7 ? 'text-red-400 font-medium' :
                           column === 'currentToHigh' && stock[column]! < 0.85 ? 'text-yellow-400' :
-                          column === 'currentToHigh' && stock[column]! > 0.95 ? 'text-green-400 font-semibold' :
-                          column === 'currentToLow' && stock[column]! > 2.0 ? 'text-green-400 font-semibold' :
+                          column === 'currentToHigh' && stock[column]! > 0.95 ? 'text-green-400 font-medium' :
+                          column === 'currentToLow' && stock[column]! > 2.0 ? 'text-green-400 font-medium' :
                           column === 'currentToLow' && stock[column]! > 1.5 ? 'text-green-300' :
-                          column === 'currentToLow' && stock[column]! < 1.2 ? 'text-red-400 font-semibold' :
+                          column === 'currentToLow' && stock[column]! < 1.2 ? 'text-red-400 font-medium' :
                           column === 'highLowRatio' && stock[column]! > 2.5 ? 'text-yellow-400' :
                           column === 'changePercent' ? (stock[column]! >= 0 ? 'text-green-400' : 'text-red-400') :
                           ''

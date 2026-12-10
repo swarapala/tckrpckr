@@ -79,11 +79,9 @@ const ChatBot: React.FC = () => {
   return (
     <div className="h-full flex flex-col space-y-4">
       {/* Header */}
-      <div className="bg-black rounded-xl p-6 border border-white/10">
-        <h2 className="text-3xl font-bold flex items-center gap-3 mb-2">
-          Research assistant
-        </h2>
-        <p className="text-white/75">
+      <div>
+        <h2 className="text-2xl font-bold">Research assistant</h2>
+        <p className="text-white/75 mt-1">
           Ask about a company, a market term, or recent news. Answers come from Claude, an AI model, and can be wrong.
         </p>
       </div>
@@ -99,13 +97,13 @@ const ChatBot: React.FC = () => {
               }`}
             >
               <div
-                className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                className={`flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center ${
                   message.role === 'user'
                     ? 'bg-emerald-700 text-onaccent'
                     : 'bg-white/10 text-white/80'
                 }`}
               >
-                {message.role === 'user' ? <User size={20} /> : <Bot size={20} />}
+                {message.role === 'user' ? <User size={18} /> : <Bot size={18} />}
               </div>
 
               <div
@@ -117,7 +115,7 @@ const ChatBot: React.FC = () => {
                   className={`inline-block rounded-lg px-5 py-4 ${
                     message.role === 'user'
                       ? 'bg-emerald-700 text-onaccent'
-                      : 'bg-white/5 text-white'
+                      : 'bg-white/5 text-white border border-white/10'
                   }`}
                 >
                   {message.role === 'assistant' ? (
@@ -157,7 +155,7 @@ const ChatBot: React.FC = () => {
                     <p className="leading-relaxed whitespace-pre-wrap">{message.content}</p>
                   )}
                 </div>
-                <div className="text-sm text-white/60 mt-2 flex items-center gap-2">
+                <div className="font-mono text-xs text-white/50 mt-2 flex items-center gap-2">
                   <span>{message.timestamp.toLocaleTimeString('en-US', {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -169,7 +167,7 @@ const ChatBot: React.FC = () => {
 
           {isLoading && (
             <div className="flex gap-4">
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white/10 text-white/80 flex items-center justify-center">
+              <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-white/10 text-white/80 flex items-center justify-center">
                 <Bot size={20} />
               </div>
               <div className="bg-white/5 rounded-lg px-5 py-4">
@@ -183,7 +181,7 @@ const ChatBot: React.FC = () => {
                     className="w-2 h-2 bg-white rounded-full animate-bounce"
                     style={{ animationDelay: '0.4s' }}
                   ></div>
-                  <span className="ml-2 text-sm text-white/75">Thinking...</span>
+                  <span className="ml-2 font-mono text-sm text-white/70">Researching…</span>
                 </div>
               </div>
             </div>
@@ -195,7 +193,7 @@ const ChatBot: React.FC = () => {
         {/* Quick Questions */}
         {messages.length === 1 && (
           <div className="border-t border-white/10 p-4 bg-black">
-            <div className="text-sm text-white/75 mb-3">Try asking</div>
+            <div className="section-label mb-3">Try asking</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {quickQuestions.map((question, idx) => (
                 <button

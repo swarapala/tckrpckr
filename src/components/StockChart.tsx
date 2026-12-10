@@ -31,10 +31,15 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
   const [showBollinger, setShowBollinger] = useState(false);
   const [showSMA, setShowSMA] = useState(true);
   const theme = useResolvedTheme();
+  // Matches the color tokens in App.css (SVG attributes can't read CSS variables)
   const colors =
     theme === 'light'
-      ? { grid: '#d1d5db', axis: '#4b5563', tooltipBg: '#ffffff', tooltipBorder: '#d1d5db' }
-      : { grid: '#334155', axis: '#cbd5e1', tooltipBg: '#1e293b', tooltipBorder: '#334155' };
+      ? { grid: '#e5e7eb', axis: '#6b7280', tooltipBg: '#ffffff', tooltipBorder: '#d1d5db',
+          gain: '#0f6e46', loss: '#b42318', sma20: '#b7791f', sma50: '#5b6b8c', band: '#6b7280', volume: '#9ca3af' }
+      : { grid: '#1f2328', axis: '#8b929b', tooltipBg: '#111316', tooltipBorder: '#2a2f35',
+          gain: '#34a874', loss: '#e05252', sma20: '#d4a046', sma50: '#8fa3c7', band: '#8b929b', volume: '#4b5563' };
+  const axisStyle = { fontSize: '13px', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' };
+  const up = !!data && data.length > 1 && data[data.length - 1].close >= data[0].close;
 
   // Short ranges (1D, 5D) have several points per day, so label them with times
   const isIntraday =
@@ -95,8 +100,8 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
     const data = payload[0].payload;
     return (
-      <div className="bg-white/5 border border-white/15 rounded-lg p-4 shadow-xl">
-        <p className="text-sm text-white/75 mb-2">{data.displayDate}</p>
+      <div className="bg-black border border-white/15 rounded-lg px-4 py-3 font-mono">
+        <p className="text-sm text-white/60 mb-2">{data.displayDate}</p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between gap-4">
             <span className="text-white/75">Close:</span>
@@ -113,24 +118,24 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
           {showSMA && data.sma20 && (
             <div className="flex justify-between gap-4">
               <span className="text-white/75">SMA20:</span>
-              <span className="text-white/80">${data.sma20.toFixed(2)}</span>
+              <span style={{ color: colors.sma20 }}>${data.sma20.toFixed(2)}</span>
             </div>
           )}
           {showSMA && data.sma50 && (
             <div className="flex justify-between gap-4">
               <span className="text-white/75">SMA50:</span>
-              <span className="text-purple-400">${data.sma50.toFixed(2)}</span>
+              <span style={{ color: colors.sma50 }}>${data.sma50.toFixed(2)}</span>
             </div>
           )}
           {showBollinger && data.bollingerUpper && (
             <>
               <div className="flex justify-between gap-4">
                 <span className="text-white/75">BB Upper:</span>
-                <span className="text-orange-400">${data.bollingerUpper.toFixed(2)}</span>
+                <span className="text-white/80">${data.bollingerUpper.toFixed(2)}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-white/75">BB Lower:</span>
-                <span className="text-cyan-400">${data.bollingerLower.toFixed(2)}</span>
+                <span className="text-white/80">${data.bollingerLower.toFixed(2)}</span>
               </div>
             </>
           )}
@@ -149,52 +154,52 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-6">
         <label className="flex items-center gap-2 text-sm text-white/80 cursor-pointer">
           <input
             type="checkbox"
             checked={showBollinger}
             onChange={(e) => setShowBollinger(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-600 bg-white/5"
+            className="w-4 h-4 accent-emerald-700"
           />
-          Bollinger Bands
+          Bollinger bands
         </label>
         <label className="flex items-center gap-2 text-sm text-white/80 cursor-pointer">
           <input
             type="checkbox"
             checked={showSMA}
             onChange={(e) => setShowSMA(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-600 bg-white/5"
+            className="w-4 h-4 accent-emerald-700"
           />
-          Moving Averages
+          Moving averages (20 and 50)
         </label>
       </div>
 
       <ResponsiveContainer width="100%" height={400}>
-        <LineChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
+        <LineChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+          <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="displayDate"
             stroke={colors.axis}
-            style={{ fontSize: '14px' }}
+            style={axisStyle}
             tickLine={false}
           />
           <YAxis
             stroke={colors.axis}
-            style={{ fontSize: '14px' }}
+            style={axisStyle}
             tickLine={false}
             domain={['auto', 'auto']}
             tickFormatter={(value) => `$${value.toFixed(minClose < 20 ? 2 : 0)}`}
           />
-          <Tooltip content={<CustomTooltip />} />
-          <Legend />
+          <Tooltip content={<CustomTooltip />} cursor={{ stroke: colors.axis, strokeDasharray: '3 3' }} />
+          <Legend wrapperStyle={axisStyle} iconType="plainline" />
 
           {showBollinger && (
             <>
               <Line
                 type="monotone"
                 dataKey="bollingerUpper"
-                stroke="#fb923c"
+                stroke={colors.band}
                 strokeWidth={1}
                 dot={false}
                 name="BB Upper"
@@ -203,7 +208,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
               <Line
                 type="monotone"
                 dataKey="bollingerLower"
-                stroke="#22d3ee"
+                stroke={colors.band}
                 strokeWidth={1}
                 dot={false}
                 name="BB Lower"
@@ -217,16 +222,16 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
               <Line
                 type="monotone"
                 dataKey="sma20"
-                stroke="#3b82f6"
-                strokeWidth={2}
+                stroke={colors.sma20}
+                strokeWidth={1.5}
                 dot={false}
                 name="SMA 20"
               />
               <Line
                 type="monotone"
                 dataKey="sma50"
-                stroke="#a855f7"
-                strokeWidth={2}
+                stroke={colors.sma50}
+                strokeWidth={1.5}
                 dot={false}
                 name="SMA 50"
               />
@@ -236,26 +241,26 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
           <Line
             type="monotone"
             dataKey="close"
-            stroke="#10b981"
-            strokeWidth={3}
+            stroke={up ? colors.gain : colors.loss}
+            strokeWidth={2}
             dot={false}
-            name="Close Price"
+            name="Close"
           />
         </LineChart>
       </ResponsiveContainer>
 
       <ResponsiveContainer width="100%" height={150}>
-        <AreaChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
+        <AreaChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+          <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="displayDate"
             stroke={colors.axis}
-            style={{ fontSize: '14px' }}
+            style={axisStyle}
             tickLine={false}
           />
           <YAxis
             stroke={colors.axis}
-            style={{ fontSize: '14px' }}
+            style={axisStyle}
             tickLine={false}
             tickCount={3}
             allowDecimals={false}
@@ -268,15 +273,16 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             contentStyle={{
               backgroundColor: colors.tooltipBg,
               border: `1px solid ${colors.tooltipBorder}`,
-              borderRadius: '0.5rem',
+              borderRadius: '4px',
+              fontFamily: axisStyle.fontFamily,
             }}
           />
           <Area
             type="monotone"
             dataKey="volume"
-            stroke="#6366f1"
-            fill="#6366f1"
-            fillOpacity={0.6}
+            stroke={colors.volume}
+            fill={colors.volume}
+            fillOpacity={0.5}
             name="Volume"
           />
         </AreaChart>

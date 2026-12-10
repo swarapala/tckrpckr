@@ -75,7 +75,7 @@ const Auth: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-page flex items-center justify-center p-4">
+    <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo and Title */}
         <div className="text-center mb-8">
@@ -86,17 +86,17 @@ const Auth: React.FC = () => {
         </div>
 
         {/* Login Card */}
-        <div className="bg-black rounded-2xl p-8 border border-white/10">
-          <div className="flex gap-2 mb-6">
+        <div className="panel-ticks bg-black rounded-xl p-8 border border-white/10">
+          <div className="flex border border-white/15 rounded-lg overflow-hidden mb-6" role="group" aria-label="Sign in or create an account">
             <button
               onClick={() => {
                 setIsLogin(true);
                 setError('');
               }}
-              className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors ${
+              className={`flex-1 py-2 px-4 font-medium transition-colors ${
                 isLogin
                   ? 'bg-emerald-700 text-onaccent'
-                  : 'bg-white/5 text-white/75 hover:bg-white/10'
+                  : 'text-white/75 hover:bg-white/5'
               }`}
             >
               Sign in
@@ -106,10 +106,10 @@ const Auth: React.FC = () => {
                 setIsLogin(false);
                 setError('');
               }}
-              className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors ${
+              className={`flex-1 py-2 px-4 font-medium transition-colors ${
                 !isLogin
                   ? 'bg-emerald-700 text-onaccent'
-                  : 'bg-white/5 text-white/75 hover:bg-white/10'
+                  : 'text-white/75 hover:bg-white/5'
               }`}
             >
               Create account
@@ -245,7 +245,7 @@ const Auth: React.FC = () => {
       {/* Forgot Password Modal */}
       {showForgotPassword && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md w-full">
+          <div className="panel-ticks bg-black border border-white/15 rounded-xl p-8 max-w-md w-full">
             <h3 className="text-2xl font-bold mb-4">Reset your password</h3>
             
             {!resetSent ? (
@@ -286,7 +286,7 @@ const Auth: React.FC = () => {
                       setResetEmail('');
                       setError('');
                     }}
-                    className="flex-1 bg-white/10 hover:bg-white/20 py-3 rounded-lg transition-colors"
+                    className="flex-1 border border-white/15 hover:bg-white/5 py-3 rounded-lg transition-colors"
                   >
                     Cancel
                   </button>

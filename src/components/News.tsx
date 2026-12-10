@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Newspaper, Clock, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { fetchNews, NewsArticle as Article, ApiError } from '../services/api';
 
 const News: React.FC = () => {
@@ -55,8 +55,8 @@ const News: React.FC = () => {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto mb-4"></div>
-          <p className="text-xl text-white/80">Loading news...</p>
+          <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
+          <p className="font-mono text-white/80">Loading news…</p>
         </div>
       </div>
     );
@@ -65,57 +65,52 @@ const News: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold flex items-center gap-3">
-            Market news
-          </h2>
-          <p className="text-white/75 mt-2">
-            Stay updated with the latest financial news from Finnhub
-          </p>
-        </div>
+      <div>
+        <h2 className="text-2xl font-bold">Market news</h2>
+        <p className="text-white/75 mt-1">Headlines from major financial outlets, via Finnhub.</p>
       </div>
 
-      {/* Category Filters */}
-      <div className="flex gap-2 flex-wrap">
-        {categories.map((cat) => (
-          <button
-            key={cat.value}
-            onClick={() => setSelectedCategory(cat.value)}
-            className={`px-4 py-2 rounded-lg text-sm transition-colors ${
-              selectedCategory === cat.value
-                ? 'bg-emerald-700 text-onaccent'
-                : 'bg-white/5 text-white/75 hover:bg-white/10'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
+      {/* Category filter */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex border border-white/15 rounded-lg overflow-hidden text-sm" role="group" aria-label="News category">
+          {categories.map((cat) => (
+            <button
+              key={cat.value}
+              onClick={() => setSelectedCategory(cat.value)}
+              aria-pressed={selectedCategory === cat.value}
+              className={`px-4 py-2 border-r border-white/10 last:border-r-0 transition-colors ${
+                selectedCategory === cat.value ? 'bg-emerald-700 text-onaccent' : 'text-white/75 hover:bg-white/5'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
         <button
           onClick={loadNews}
-          className="ml-auto px-4 py-2 rounded-lg text-sm bg-white/5 hover:bg-white/10 transition-colors"
+          className="ml-auto px-4 py-2 rounded-lg text-sm border border-white/15 hover:bg-white/5 transition-colors"
         >
           Refresh
         </button>
       </div>
 
-      {/* News Feed */}
-      <div className="space-y-4">
+      {/* News feed */}
+      <div className="bg-black rounded-xl border border-white/10 divide-y divide-white/10">
         {articles && articles.length > 0 ? (
           articles.map((article) => (
-            
-              <a key={article.id}
+            <a
+              key={article.id}
               href={article.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="block bg-black rounded-xl border border-white/10 hover:border-white/20 transition-all overflow-hidden group"
+              className="block hover:bg-white/5 transition-colors group"
             >
-              <div className="flex gap-4 p-6">
+              <div className="flex gap-5 px-6 py-5">
                 {article.image && (
                   <img
                     src={article.image}
-                    alt={article.title}
-                    className="w-48 h-32 object-cover rounded-lg flex-shrink-0"
+                    alt=""
+                    className="hidden sm:block w-40 h-24 object-cover rounded-lg flex-shrink-0 border border-white/10"
                     onError={(e) => {
                       (e.target as HTMLImageElement).style.display = 'none';
                     }}
@@ -131,23 +126,19 @@ const News: React.FC = () => {
                   
                   <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>
                   
-                  <div className="flex items-center gap-4 text-sm text-white/60">
-                    <span className="font-semibold text-white/75">{article.source}</span>
-                    <span>•</span>
-                    <div className="flex items-center gap-1">
-                      <Clock size={12} />
-                      <span>{getTimeAgo(article.publishedAt)}</span>
-                    </div>
+                  <div className="flex items-center gap-3 font-mono text-xs tracking-wider uppercase text-white/50">
+                    <span className="text-emerald-400">{article.source}</span>
+                    <span>·</span>
+                    <span>{getTimeAgo(article.publishedAt)}</span>
                   </div>
                 </div>
               </div>
             </a>
           ))
         ) : (
-          <div className="bg-black rounded-xl p-12 border border-white/10 text-center">
-            <Newspaper size={48} className="mx-auto text-white/20 mb-4" />
+          <div className="px-6 py-12 text-center">
             <h3 className="text-xl font-semibold mb-2">{error ? "News couldn't be loaded" : 'No news available'}</h3>
-            <p className="text-white/75">{error || 'Try selecting a different category'}</p>
+            <p className="text-white/75">{error || 'Try a different category.'}</p>
           </div>
         )}
       </div>
