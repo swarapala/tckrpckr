@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, TrendingUp, TrendingDown, Trash2, Edit2, X } from 'lucide-react';
-import { fetchStockQuote } from '../services/api';
+import { fetchStockQuote, fetchQuotes, ApiError } from '../services/api';
 import {
   getDefaultPortfolio,
   getPositions,
@@ -16,6 +16,7 @@ const Portfolio: React.FC = () => {
   const [editingPosition, setEditingPosition] = useState<Position | null>(null);
   const [loading, setLoading] = useState(true);
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
+  const [priceError, setPriceError] = useState<string | null>(null);
 
   // Form state
   const [ticker, setTicker] = useState('');
@@ -36,17 +37,19 @@ const Portfolio: React.FC = () => {
       const loadedPositions = await getPositions(portfolio.id);
       setPositions(loadedPositions);
       
-      // Fetch current prices
-      for (const position of loadedPositions) {
+      // Fetch current prices in one request
+      if (loadedPositions.length > 0) {
         try {
-          const quote = await fetchStockQuote(position.ticker);
+          const quotes = await fetchQuotes(loadedPositions.map((p) => p.ticker));
+          setPriceError(null);
           setPositions(prev =>
-            prev.map(p =>
-              p.ticker === position.ticker ? { ...p, currentPrice: quote.price } : p
-            )
+            prev.map(p => {
+              const quote = quotes.find((q) => q.symbol === p.ticker.toUpperCase());
+              return quote?.price != null ? { ...p, currentPrice: quote.price } : p;
+            })
           );
         } catch (error) {
-          console.error(`Error fetching price for ${position.ticker}:`, error);
+          setPriceError((error as ApiError).message);
         }
       }
     }
@@ -83,9 +86,9 @@ const Portfolio: React.FC = () => {
       // Fetch current price
       try {
         const quote = await fetchStockQuote(ticker);
-        newPosition.currentPrice = quote.price;
+        newPosition.currentPrice = quote.price ?? undefined;
       } catch (error) {
-        console.error('Error fetching price:', error);
+        // Position is saved; it just shows "—" until a price is available
       }
 
       setPositions([...positions, newPosition]);
@@ -135,11 +138,11 @@ const Portfolio: React.FC = () => {
     setAvgCost(position.avgCost.toString());
   };
 
-  const totalValue = positions.reduce(
-    (sum, p) => sum + (p.currentPrice || p.avgCost) * p.shares,
-    0
-  );
-  const totalCost = positions.reduce((sum, p) => sum + p.avgCost * p.shares, 0);
+  // Totals only include positions with a current price, so missing prices never look like $0 gain
+  const pricedPositions = positions.filter((p) => p.currentPrice != null);
+  const unpricedCount = positions.length - pricedPositions.length;
+  const totalValue = pricedPositions.reduce((sum, p) => sum + p.currentPrice! * p.shares, 0);
+  const totalCost = pricedPositions.reduce((sum, p) => sum + p.avgCost * p.shares, 0);
   const totalGainLoss = totalValue - totalCost;
   const totalGainLossPercent = totalCost > 0 ? (totalGainLoss / totalCost) * 100 : 0;
 
@@ -162,24 +165,34 @@ const Portfolio: React.FC = () => {
           <h2 className="text-2xl font-bold">My Portfolio</h2>
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-onaccent px-4 py-2 rounded-lg transition-colors"
           >
             <Plus size={20} />
             Add Position
           </button>
         </div>
 
+        {priceError && (
+          <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg p-4 mb-4">
+            Current prices couldn't be loaded: {priceError}
+          </div>
+        )}
+        {!priceError && unpricedCount > 0 && (
+          <p className="text-white/75 mb-4">
+            {unpricedCount} position{unpricedCount > 1 ? 's have' : ' has'} no current price and {unpricedCount > 1 ? 'are' : 'is'} left out of the totals.
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <div className="bg-white/5 rounded-lg p-4">
-            <div className="text-sm text-white/60 mb-1">Total Value</div>
+            <div className="text-sm text-white/75 mb-1">Total Value</div>
             <div className="text-2xl font-bold">${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
           <div className="bg-white/5 rounded-lg p-4">
-            <div className="text-sm text-white/60 mb-1">Total Cost</div>
+            <div className="text-sm text-white/75 mb-1">Total Cost</div>
             <div className="text-2xl font-bold">${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
           <div className="bg-white/5 rounded-lg p-4">
-            <div className="text-sm text-white/60 mb-1">Total Gain/Loss</div>
+            <div className="text-sm text-white/75 mb-1">Total Gain/Loss</div>
             <div className={`text-2xl font-bold flex items-center gap-2 ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
               {totalGainLoss >= 0 ? <TrendingUp size={20} /> : <TrendingDown size={20} />}
               ${Math.abs(totalGainLoss).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({totalGainLossPercent >= 0 ? '+' : ''}{totalGainLossPercent.toFixed(2)}%)
@@ -192,7 +205,7 @@ const Portfolio: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="text-left text-sm text-white/60 border-b border-white/10">
+                <tr className="text-left text-sm text-white/75 border-b border-white/10">
                   <th className="pb-3">Ticker</th>
                   <th className="pb-3">Shares</th>
                   <th className="pb-3">Avg Cost</th>
@@ -204,32 +217,38 @@ const Portfolio: React.FC = () => {
               </thead>
               <tbody>
                 {positions.map((position) => {
-                  const currentPrice = position.currentPrice || position.avgCost;
-                  const value = currentPrice * position.shares;
+                  const currentPrice = position.currentPrice;
+                  const value = currentPrice != null ? currentPrice * position.shares : null;
                   const cost = position.avgCost * position.shares;
-                  const gainLoss = value - cost;
-                  const gainLossPercent = cost > 0 ? (gainLoss / cost) * 100 : 0;
+                  const gainLoss = value != null ? value - cost : null;
+                  const gainLossPercent = gainLoss != null && cost > 0 ? (gainLoss / cost) * 100 : 0;
 
                   return (
                     <tr key={position.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                       <td className="py-4 font-semibold">{position.ticker}</td>
                       <td className="py-4">{position.shares}</td>
                       <td className="py-4">${position.avgCost.toFixed(2)}</td>
-                      <td className="py-4">${currentPrice.toFixed(2)}</td>
-                      <td className="py-4">${value.toFixed(2)}</td>
-                      <td className={`py-4 font-semibold ${gainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                        ${Math.abs(gainLoss).toFixed(2)} ({gainLossPercent >= 0 ? '+' : ''}{gainLossPercent.toFixed(2)}%)
+                      <td className="py-4">{currentPrice != null ? `$${currentPrice.toFixed(2)}` : '—'}</td>
+                      <td className="py-4">{value != null ? `$${value.toFixed(2)}` : '—'}</td>
+                      <td className={`py-4 font-semibold ${gainLoss == null ? 'text-white/75' : gainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        {gainLoss != null
+                          ? `${gainLoss >= 0 ? '+' : '-'}$${Math.abs(gainLoss).toFixed(2)} (${gainLossPercent >= 0 ? '+' : ''}${gainLossPercent.toFixed(2)}%)`
+                          : '—'}
                       </td>
                       <td className="py-4">
                         <div className="flex gap-2">
                           <button
                             onClick={() => openEditModal(position)}
+                            aria-label={`Edit ${position.ticker}`}
+                            title="Edit"
                             className="p-2 hover:bg-white/10 rounded-lg transition-colors"
                           >
-                            <Edit2 size={16} className="text-white/60" />
+                            <Edit2 size={16} className="text-white/75" />
                           </button>
                           <button
                             onClick={() => handleDeletePosition(position.id!)}
+                            aria-label={`Delete ${position.ticker}`}
+                            title="Delete"
                             className="p-2 hover:bg-red-500/20 rounded-lg transition-colors"
                           >
                             <Trash2 size={16} className="text-red-400" />
@@ -246,10 +265,10 @@ const Portfolio: React.FC = () => {
           <div className="text-center py-12">
             <div className="text-6xl mb-4">📊</div>
             <h3 className="text-xl font-semibold mb-2">No positions yet</h3>
-            <p className="text-white/60 mb-6">Start building your portfolio by adding your first position</p>
+            <p className="text-white/75 mb-6">Start building your portfolio by adding your first position</p>
             <button
               onClick={() => setShowAddModal(true)}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 rounded-lg transition-colors inline-flex items-center gap-2"
+              className="bg-emerald-700 hover:bg-emerald-800 text-onaccent px-6 py-3 rounded-lg transition-colors inline-flex items-center gap-2"
             >
               <Plus size={20} />
               Add Your First Position
@@ -331,7 +350,7 @@ const Portfolio: React.FC = () => {
                 <button
                   onClick={editingPosition ? handleEditPosition : handleAddPosition}
                   disabled={!ticker || !shares || !avgCost}
-                  className="flex-1 bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/10 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
+                  className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:bg-white/10 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
                 >
                   {editingPosition ? 'Update' : 'Add'} Position
                 </button>

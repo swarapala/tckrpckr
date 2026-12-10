@@ -3,327 +3,514 @@ const cors = require('cors');
 require('dotenv').config();
 
 const Anthropic = require('@anthropic-ai/sdk');
+const Alpaca = require('@alpacahq/alpaca-trade-api');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-const Alpaca = require('@alpacahq/alpaca-trade-api');
-
 const alpaca = new Alpaca({
   keyId: process.env.ALPACA_API_KEY,
   secretKey: process.env.ALPACA_SECRET_KEY,
-  paper: true, // Use paper trading (fake money)
+  paper: true, // Paper account; we only read market data
 });
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// ---------------------------------------------------------------------------
 // Middleware
-app.use(cors());
-app.use(express.json());
+// ---------------------------------------------------------------------------
 
-// In-memory cache
+// ALLOWED_ORIGINS: comma-separated list (e.g. "https://tckrpckr.vercel.app,http://localhost:5173").
+// Unset = allow any origin (every /api route still requires a logged-in user).
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors(
+    allowedOrigins.length
+      ? {
+          origin: (origin, cb) =>
+            !origin || allowedOrigins.includes(origin)
+              ? cb(null, true)
+              : cb(new Error('Origin not allowed')),
+        }
+      : {}
+  )
+);
+app.use(express.json({ limit: '100kb' }));
+
+// ---------------------------------------------------------------------------
+// Small in-memory cache
+// ---------------------------------------------------------------------------
+
 const cache = new Map();
-const CACHE_DURATION = 60000; // 60 seconds
 
-// Health check endpoint
+async function cached(key, ttlMs, fn) {
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+  const value = await fn();
+  cache.set(key, { value, expires: Date.now() + ttlMs });
+  return value;
+}
+
+// Prune expired cache entries every 10 minutes
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of cache) {
+    if (entry.expires <= now) cache.delete(key);
+  }
+}, 10 * 60 * 1000).unref();
+
+// ---------------------------------------------------------------------------
+// Auth: every /api route requires a valid Supabase session token
+// ---------------------------------------------------------------------------
+
+async function requireUser(req, res, next) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    console.error('SUPABASE_URL / SUPABASE_ANON_KEY not configured');
+    return res.status(500).json({ error: 'Server auth is not configured' });
+  }
+
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) {
+    return res.status(401).json({ error: 'Please sign in' });
+  }
+
+  try {
+    // Cache verified tokens briefly so we don't call Supabase on every request
+    const user = await cached(`auth:${token}`, 60 * 1000, async () => {
+      const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return null;
+      return response.json();
+    });
+
+    if (!user || !user.id) {
+      cache.delete(`auth:${token}`);
+      return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
+    }
+
+    req.user = { id: user.id, email: user.email };
+    next();
+  } catch (error) {
+    console.error('Auth check failed:', error);
+    res.status(503).json({ error: 'Could not verify your session. Please try again.' });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Per-user rate limiting (fixed window, in memory)
+// ---------------------------------------------------------------------------
+
+const rateBuckets = new Map();
+
+function rateLimit({ name, limit, windowMs, message }) {
+  return (req, res, next) => {
+    const key = `${name}:${req.user.id}`;
+    const now = Date.now();
+    let bucket = rateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > limit) {
+      res.set('Retry-After', Math.ceil((bucket.resetAt - now) / 1000));
+      return res.status(429).json({ error: message });
+    }
+    next();
+  };
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of rateBuckets) {
+    if (bucket.resetAt <= now) rateBuckets.delete(key);
+  }
+}, 10 * 60 * 1000).unref();
+
+const CHAT_LIMIT_PER_HOUR = Number(process.env.CHAT_LIMIT_PER_HOUR || 20);
+
+app.use(
+  '/api',
+  requireUser,
+  rateLimit({
+    name: 'api',
+    limit: 300,
+    windowMs: 60 * 1000,
+    message: 'Too many requests. Please wait a minute and try again.',
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Market data helpers (Alpaca)
+// ---------------------------------------------------------------------------
+
+const TICKER_RE = /^[A-Z]{1,5}([.-][A-Z]{1,2})?$/;
+
+function parseTicker(raw) {
+  const ticker = String(raw || '').trim().toUpperCase();
+  return TICKER_RE.test(ticker) ? ticker : null;
+}
+
+// Alpaca's free plan cannot query the most recent 15 minutes of consolidated data
+const recentCutoff = () => new Date(Date.now() - 16 * 60 * 1000);
+
+function dataOptions(extra) {
+  const opts = { ...extra };
+  if (process.env.ALPACA_FEED) opts.feed = process.env.ALPACA_FEED;
+  return opts;
+}
+
+async function getAssetInfo(ticker) {
+  return cached(`asset:${ticker}`, 24 * 60 * 60 * 1000, async () => {
+    try {
+      return await alpaca.getAsset(ticker);
+    } catch (error) {
+      if (error?.response?.status === 404 || error?.statusCode === 404) return null;
+      throw error;
+    }
+  });
+}
+
+async function getSnapshots(symbols) {
+  const key = `snap:${[...symbols].sort().join(',')}`;
+  return cached(key, 30 * 1000, async () => {
+    const result = new Map();
+    // Alpaca accepts many symbols per call; chunk to keep URLs reasonable
+    for (let i = 0; i < symbols.length; i += 100) {
+      const snaps = await alpaca.getSnapshots(symbols.slice(i, i + 100));
+      for (const snap of snaps) result.set(snap.symbol, snap);
+    }
+    return result;
+  });
+}
+
+// One year of daily bars per symbol, used for 52-week high/low and average volume
+async function getYearStats(symbols) {
+  const key = `year:${[...symbols].sort().join(',')}`;
+  return cached(key, 60 * 60 * 1000, async () => {
+    const bars = await alpaca.getMultiBarsV2(
+      symbols,
+      dataOptions({
+        start: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
+        end: recentCutoff().toISOString(),
+        timeframe: '1Day',
+      })
+    );
+    const stats = new Map();
+    for (const [symbol, list] of bars) {
+      if (!list.length) continue;
+      stats.set(symbol, {
+        fiftyTwoWeekHigh: Math.max(...list.map((b) => b.HighPrice)),
+        fiftyTwoWeekLow: Math.min(...list.map((b) => b.LowPrice)),
+        avgVolume: list.reduce((sum, b) => sum + b.Volume, 0) / list.length,
+      });
+    }
+    return stats;
+  });
+}
+
+function quoteFromSnapshot(symbol, snap, stats) {
+  const price = snap?.LatestTrade?.Price ?? snap?.DailyBar?.ClosePrice ?? null;
+  const prevClose = snap?.PrevDailyBar?.ClosePrice ?? null;
+  const change = price != null && prevClose ? price - prevClose : null;
+  return {
+    symbol,
+    price,
+    previousClose: prevClose,
+    change,
+    changePercent: change != null ? change / prevClose : null, // fraction, e.g. 0.012 = 1.2%
+    volume: snap?.DailyBar?.Volume ?? null,
+    fiftyTwoWeekHigh: stats?.fiftyTwoWeekHigh ?? null,
+    fiftyTwoWeekLow: stats?.fiftyTwoWeekLow ?? null,
+    avgVolume: stats?.avgVolume ?? null,
+    asOf: snap?.LatestTrade?.Timestamp ?? null,
+  };
+}
+
+function providerError(res, label, error) {
+  console.error(`${label}:`, error?.message || error);
+  res.status(502).json({ error: 'Market data is temporarily unavailable. Please try again shortly.' });
+}
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Stock quote endpoint - REAL DATA
+// Single stock quote
 app.get('/api/quote/:ticker', async (req, res) => {
+  const ticker = parseTicker(req.params.ticker);
+  if (!ticker) return res.status(400).json({ error: 'That does not look like a ticker symbol.' });
+
   try {
-    const { ticker } = req.params;
-    
-    // Get real quote from Alpaca
-    const quote = await alpaca.getLatestQuote(ticker);
-    const bars = await alpaca.getBarsV2(ticker, {
-      start: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
-      end: new Date().toISOString(),
-      timeframe: '1Day',
-      limit: 365,
-    });
-    
-    let barsArray = [];
-    for await (let bar of bars) {
-      barsArray.push(bar);
-    }
-    
-    const latestBar = barsArray[barsArray.length - 1];
-    const yearAgo = barsArray[0];
-    
-    const high52w = Math.max(...barsArray.map(b => b.HighPrice));
-    const low52w = Math.min(...barsArray.map(b => b.LowPrice));
-    
+    const asset = await getAssetInfo(ticker);
+    if (!asset) return res.status(404).json({ error: `No stock found for ${ticker}.` });
+
+    const [snaps, stats] = await Promise.all([getSnapshots([ticker]), getYearStats([ticker])]);
+    const snap = snaps.get(ticker);
+    if (!snap) return res.status(404).json({ error: `No recent trading data for ${ticker}.` });
+
     res.json({
-      symbol: ticker,
-      name: `${ticker} Inc.`,
-      price: latestBar?.ClosePrice || quote.ap,
-      change: latestBar ? latestBar.ClosePrice - barsArray[barsArray.length - 2]?.ClosePrice : 0,
-      changePercent: latestBar ? (latestBar.ClosePrice - barsArray[barsArray.length - 2]?.ClosePrice) / barsArray[barsArray.length - 2]?.ClosePrice : 0,
-      marketCap: null, // Alpaca doesn't provide this in free tier
-      pe: null,
-      fiftyTwoWeekHigh: high52w,
-      fiftyTwoWeekLow: low52w,
-      avgVolume: barsArray.reduce((sum, b) => sum + b.Volume, 0) / barsArray.length,
-      beta: null,
-      exchange: 'NASDAQ',
+      ...quoteFromSnapshot(ticker, snap, stats.get(ticker)),
+      name: asset.name,
+      exchange: asset.exchange,
     });
   } catch (error) {
-    console.error('Error fetching quote from Alpaca:', error);
-    // Fallback to mock data if Alpaca fails
-    res.json({
-      symbol: req.params.ticker,
-      name: `${req.params.ticker} Inc.`,
-      price: Math.random() * 200 + 100,
-      change: Math.random() * 10 - 5,
-      changePercent: (Math.random() * 0.1 - 0.05),
-      marketCap: Math.random() * 3000000000000,
-      pe: Math.random() * 40 + 10,
-      fiftyTwoWeekHigh: Math.random() * 300 + 150,
-      fiftyTwoWeekLow: Math.random() * 150 + 50,
-      avgVolume: Math.floor(Math.random() * 100000000),
-      beta: Math.random() * 2,
-      exchange: 'NASDAQ',
-    });
+    providerError(res, `Quote ${ticker}`, error);
   }
 });
 
-// Historical data endpoint
-app.get('/api/historical/:ticker', async (req, res) => {
-  try {
-    const { ticker } = req.params;
-    const { range = '1M' } = req.query;
-    
-    const days = range === '1D' ? 1 : range === '5D' ? 5 : range === '1M' ? 30 : 90;
-    const data = [];
-    const basePrice = 150;
+// Several quotes at once: /api/quotes?symbols=AAPL,MSFT
+app.get('/api/quotes', async (req, res) => {
+  const symbols = [
+    ...new Set(
+      String(req.query.symbols || '')
+        .split(',')
+        .map(parseTicker)
+        .filter(Boolean)
+    ),
+  ];
+  if (!symbols.length) return res.status(400).json({ error: 'No valid symbols given.' });
+  if (symbols.length > 150) return res.status(400).json({ error: 'At most 150 symbols per request.' });
 
-    for (let i = days; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      
-      const close = basePrice + (Math.random() * 20 - 10);
-      
-      data.push({
-        date: date.toISOString().split('T')[0],
-        open: close + (Math.random() * 2 - 1),
-        high: close + Math.abs(Math.random() * 3),
-        low: close - Math.abs(Math.random() * 3),
-        close,
-        volume: Math.floor(Math.random() * 50000000) + 10000000,
-      });
-    }
+  try {
+    const [snaps, stats] = await Promise.all([getSnapshots(symbols), getYearStats(symbols)]);
+    const quotes = symbols
+      .filter((s) => snaps.has(s))
+      .map((s) => quoteFromSnapshot(s, snaps.get(s), stats.get(s)));
+    res.json(quotes);
+  } catch (error) {
+    providerError(res, 'Batch quotes', error);
+  }
+});
+
+// Price history for charts
+const RANGES = {
+  '1D': { days: 4, timeframe: '5Min', keepSessions: 1 },
+  '5D': { days: 9, timeframe: '30Min', keepSessions: 5 },
+  '1M': { days: 31, timeframe: '1Day' },
+  '3M': { days: 92, timeframe: '1Day' },
+  '6M': { days: 183, timeframe: '1Day' },
+  YTD: { ytd: true, timeframe: '1Day' },
+  '1Y': { days: 365, timeframe: '1Day' },
+  '5Y': { days: 5 * 365, timeframe: '1Week' },
+};
+
+app.get('/api/historical/:ticker', async (req, res) => {
+  const ticker = parseTicker(req.params.ticker);
+  if (!ticker) return res.status(400).json({ error: 'That does not look like a ticker symbol.' });
+
+  const rangeKey = RANGES[req.query.range] ? req.query.range : '1M';
+  const range = RANGES[rangeKey];
+  const start = range.ytd
+    ? new Date(new Date().getFullYear(), 0, 1)
+    : new Date(Date.now() - range.days * 24 * 60 * 60 * 1000);
+
+  try {
+    const data = await cached(`hist:${ticker}:${rangeKey}`, 5 * 60 * 1000, async () => {
+      const bars = [];
+      for await (const bar of alpaca.getBarsV2(
+        ticker,
+        dataOptions({
+          start: start.toISOString(),
+          end: recentCutoff().toISOString(),
+          timeframe: range.timeframe,
+        })
+      )) {
+        bars.push({
+          date: bar.Timestamp,
+          open: bar.OpenPrice,
+          high: bar.HighPrice,
+          low: bar.LowPrice,
+          close: bar.ClosePrice,
+          volume: bar.Volume,
+        });
+      }
+
+      // Intraday ranges: keep only the most recent N trading sessions
+      if (range.keepSessions) {
+        const sessions = [...new Set(bars.map((b) => b.date.slice(0, 10)))].slice(-range.keepSessions);
+        return bars.filter((b) => sessions.includes(b.date.slice(0, 10)));
+      }
+      return bars;
+    });
 
     res.json(data);
   } catch (error) {
-    console.error('Error in historical endpoint:', error);
-    res.status(500).json({ error: 'Failed to fetch historical data' });
+    providerError(res, `Historical ${ticker}`, error);
   }
 });
 
-// Options chain endpoint
-app.get('/api/options/:ticker', async (req, res) => {
+// Biggest gainers and losers today
+app.get('/api/market/movers', async (req, res) => {
   try {
-    const { ticker } = req.params;
-    
-    const strikes = [140, 145, 150, 155, 160, 165, 170];
-    const calls = [];
-    const puts = [];
-
-    strikes.forEach(strike => {
-      calls.push({
-        strike,
-        lastPrice: Math.random() * 10 + 1,
-        bid: Math.random() * 9,
-        ask: Math.random() * 10 + 1,
-        volume: Math.floor(Math.random() * 1000),
-        openInterest: Math.floor(Math.random() * 5000),
-        impliedVolatility: Math.random() * 0.5 + 0.2,
-        expiration: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        daysToExpiration: 30,
+    const data = await cached('movers', 5 * 60 * 1000, async () => {
+      const response = await fetch('https://data.alpaca.markets/v1beta1/screener/stocks/movers?top=10', {
+        headers: {
+          'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
+          'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
+        },
       });
-
-      puts.push({
-        strike,
-        lastPrice: Math.random() * 10 + 1,
-        bid: Math.random() * 9,
-        ask: Math.random() * 10 + 1,
-        volume: Math.floor(Math.random() * 1000),
-        openInterest: Math.floor(Math.random() * 5000),
-        impliedVolatility: Math.random() * 0.5 + 0.2,
-        expiration: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        daysToExpiration: 30,
+      if (!response.ok) throw new Error(`Alpaca movers error: ${response.status}`);
+      const body = await response.json();
+      const map = (m) => ({
+        symbol: m.symbol,
+        price: m.price,
+        change: m.change,
+        changePercent: m.percent_change, // already a percentage, e.g. 5.4
       });
+      return {
+        gainers: (body.gainers || []).map(map),
+        losers: (body.losers || []).map(map),
+        lastUpdated: body.last_updated || null,
+      };
     });
-
-    res.json({ calls, puts });
+    res.json(data);
   } catch (error) {
-    console.error('Error in options endpoint:', error);
-    res.status(500).json({ error: 'Failed to fetch options' });
+    providerError(res, 'Movers', error);
   }
 });
 
-// Recommendations endpoint
-app.get('/api/recommendations/:ticker', async (req, res) => {
+// Sector performance, measured with the SPDR sector ETFs
+const SECTOR_ETFS = [
+  { symbol: 'XLK', name: 'Technology' },
+  { symbol: 'XLV', name: 'Health Care' },
+  { symbol: 'XLF', name: 'Financials' },
+  { symbol: 'XLY', name: 'Consumer Discretionary' },
+  { symbol: 'XLP', name: 'Consumer Staples' },
+  { symbol: 'XLE', name: 'Energy' },
+  { symbol: 'XLI', name: 'Industrials' },
+  { symbol: 'XLU', name: 'Utilities' },
+  { symbol: 'XLB', name: 'Materials' },
+  { symbol: 'XLRE', name: 'Real Estate' },
+  { symbol: 'XLC', name: 'Communication Services' },
+];
+
+app.get('/api/market/sectors', async (req, res) => {
   try {
-    res.json({
-      similar: [
-        {
-          symbol: 'MSFT',
-          name: 'Microsoft Corporation',
-          price: 380.50,
-          change: 2.3,
-          changePercent: 0.61,
-          rating: 'Buy',
-          similarity: 0.85,
-        },
-      ],
-      diversification: [
-        {
-          sector: 'Healthcare',
-          reason: 'Low correlation with tech',
-          suggestions: ['JNJ', 'UNH'],
-          recommendedWeight: 15,
-        },
-      ],
-      insights: [
-        {
-          title: 'Strong Technical Setup',
-          description: 'Price above 50-day MA',
-          confidence: 0.75,
-        },
-      ],
-    });
+    const snaps = await getSnapshots(SECTOR_ETFS.map((s) => s.symbol));
+    const sectors = SECTOR_ETFS.filter((s) => snaps.has(s.symbol))
+      .map((s) => {
+        const q = quoteFromSnapshot(s.symbol, snaps.get(s.symbol));
+        return { ...s, changePercent: q.changePercent != null ? q.changePercent * 100 : null };
+      })
+      .filter((s) => s.changePercent != null)
+      .sort((a, b) => b.changePercent - a.changePercent);
+    res.json(sectors);
   } catch (error) {
-    console.error('Error in recommendations endpoint:', error);
-    res.status(500).json({ error: 'Failed to fetch recommendations' });
+    providerError(res, 'Sectors', error);
   }
 });
 
-// News endpoint - REAL DATA from Finnhub
+// Market news from Finnhub
+const NEWS_CATEGORIES = new Set(['general', 'forex', 'crypto', 'merger']);
+
 app.get('/api/news', async (req, res) => {
-  try {
-    const category = req.query.category || 'general';
-    const apiKey = process.env.FINNHUB_API_KEY;
-    
-    if (!apiKey) {
-      console.error('FINNHUB_API_KEY not found');
-      return res.status(500).json({ error: 'API key not configured' });
-    }
+  const category = NEWS_CATEGORIES.has(req.query.category) ? req.query.category : 'general';
+  const apiKey = process.env.FINNHUB_API_KEY;
+  if (!apiKey) {
+    console.error('FINNHUB_API_KEY not configured');
+    return res.status(500).json({ error: 'News is not configured on the server.' });
+  }
 
-    const response = await fetch(
-      `https://finnhub.io/api/v1/news?category=${category}&token=${apiKey}`
-    );
-    
-    if (!response.ok) {
-      throw new Error(`Finnhub API error: ${response.status}`);
-    }
-    
-    const articles = await response.json();
-    
-    // Transform Finnhub format to our format
-    const news = articles.slice(0, 20).map(article => ({
-      id: article.id,
-      title: article.headline,
-      source: article.source,
-      url: article.url,
-      image: article.image,
-      publishedAt: article.datetime * 1000, // Convert Unix timestamp to milliseconds
-      summary: article.summary,
-    }));
-    
+  try {
+    const news = await cached(`news:${category}`, 5 * 60 * 1000, async () => {
+      const response = await fetch(`https://finnhub.io/api/v1/news?category=${category}&token=${apiKey}`);
+      if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
+      const articles = await response.json();
+      return articles.slice(0, 20).map((article) => ({
+        id: article.id,
+        title: article.headline,
+        source: article.source,
+        url: article.url,
+        image: article.image,
+        publishedAt: article.datetime * 1000,
+        summary: article.summary,
+      }));
+    });
     res.json(news);
   } catch (error) {
-    console.error('Error fetching news:', error);
-    
-    // Fallback to mock data if Finnhub fails
-    res.json([
-      {
-        id: 1,
-        title: 'Market Rallies on Fed Comments',
-        summary: 'Federal Reserve signals potential pause in rate hikes',
-        source: 'Financial Times',
-        url: '#',
-        image: '',
-        publishedAt: Date.now() - 3600000,
-      },
-      {
-        id: 2,
-        title: 'Tech Stocks Lead Market Higher',
-        summary: 'Major technology companies show strong earnings growth',
-        source: 'Bloomberg',
-        url: '#',
-        image: '',
-        publishedAt: Date.now() - 7200000,
-      },
-    ]);
+    console.error('Error fetching news:', error?.message || error);
+    res.status(502).json({ error: 'News is temporarily unavailable. Please try again shortly.' });
   }
 });
 
-// AI Chat endpoint with web search
-app.post('/api/chat', async (req, res) => {
-  try {
-    const { message } = req.body;
+// AI assistant
+app.post(
+  '/api/chat',
+  rateLimit({
+    name: 'chat',
+    limit: CHAT_LIMIT_PER_HOUR,
+    windowMs: 60 * 60 * 1000,
+    message: `You've reached the limit of ${CHAT_LIMIT_PER_HOUR} AI questions per hour. Please try again later.`,
+  }),
+  async (req, res) => {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!message) return res.status(400).json({ error: 'Please type a question.' });
+    if (message.length > 4000) return res.status(400).json({ error: 'Please keep questions under 4,000 characters.' });
 
     if (!process.env.ANTHROPIC_API_KEY) {
-      return res.json({
-        response: "AI features require a Claude API key.",
+      return res.status(500).json({ error: 'The AI assistant is not configured on the server.' });
+    }
+
+    try {
+      const response = await anthropic.beta.messages.create({
+        model: 'claude-sonnet-5-5',
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort: 'medium' },
+        system: `You are an educational market research assistant for experienced individual investors.
+
+- Use web search for current prices, news, earnings and other recent facts, and cite your sources.
+- Explain in plain English. Define jargon the first time you use it.
+- Present balanced analysis: the case for, the case against, and the key risks.
+- You provide education and research, not personalized financial advice. Do not tell the user to buy or sell a specific security; help them understand the factors so they can decide.`,
+        messages: [{ role: 'user', content: message }],
+        tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }],
       });
-    }
 
-    const response = await anthropic.messages.create({
-      model: "claude-sonnet-4-5-20250929",
-      max_tokens: 2048,
-      system: `You are a professional financial analyst assistant with web search capabilities.
-
-When users ask about stocks, markets, or current events:
-- Use web search to find the latest information
-- Look up current prices, news, and market data
-- Cite your sources when providing information
-- Always include investment risk disclaimers
-
-Provide thorough, well-researched answers.`,
-      messages: [
-        {
-          role: "user",
-          content: message,
-        }
-      ],
-      tools: [
-        {
-          type: "web_search_20250305",
-          name: "web_search"
-        }
-      ],
-    });
-
-    // Extract text from response
-    let finalText = '';
-    
-    for (const block of response.content) {
-      if (block.type === 'text') {
-        finalText += block.text;
+      if (response.stop_reason === 'refusal') {
+        return res.json({ response: "I can't help with that request. Try asking about a company, a market trend, or an investing concept." });
       }
-    }
 
-    if (!finalText) {
-      finalText = "I apologize, I couldn't generate a complete response. Please try rephrasing your question.";
-    }
+      const finalText = response.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('');
 
-    res.json({
-      response: finalText,
-    });
-  } catch (error) {
-    console.error('Error in chat:', error);
-    res.status(500).json({ 
-      error: 'Failed to process chat message',
-      details: error.message 
-    });
+      res.json({
+        response:
+          finalText || "I couldn't put together a complete answer. Please try rephrasing your question.",
+      });
+    } catch (error) {
+      if (error instanceof Anthropic.RateLimitError) {
+        console.error('Anthropic rate limit:', error.message);
+        return res.status(503).json({ error: 'The AI assistant is busy right now. Please try again in a minute.' });
+      }
+      if (error instanceof Anthropic.APIError) {
+        console.error(`Anthropic API error ${error.status}:`, error.message);
+      } else {
+        console.error('Error in chat:', error);
+      }
+      res.status(502).json({ error: 'The AI assistant is unavailable right now. Please try again later.' });
+    }
   }
-});
+);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

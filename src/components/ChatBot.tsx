@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User, Sparkles } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { chatWithAI } from '../services/api';
+import { chatWithAI, ApiError } from '../services/api';
 
 interface Message {
   id: string;
@@ -15,7 +15,7 @@ const ChatBot: React.FC = () => {
     {
       id: '1',
       role: 'assistant',
-      content: "👋 Hello! I'm your AI financial assistant. I can help you with:\n\n📊 **Stock analysis** - Technical and fundamental insights\n📈 **Options strategies** - Calls, puts, and risk analysis\n💼 **Portfolio recommendations** - Diversification and optimization\n📰 **Market insights** - News analysis and trends\n\nWhat would you like to know?",
+      content: "Hello! I'm your AI research assistant. Ask me in plain English about:\n\n- **A company** - what it does, how it makes money, recent results\n- **The news** - why a stock or the market moved\n- **Investing concepts** - P/E ratios, dividends, bonds, diversification\n- **Risks** - what to watch out for with a stock or sector\n\nI search the web for current information and cite my sources. This is educational research, not financial advice.",
       timestamp: new Date(),
     },
   ]);
@@ -57,11 +57,10 @@ const ChatBot: React.FC = () => {
 
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (error) {
-      console.error('Error sending message:', error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: "⚠️ I apologize, but I'm having trouble processing your request right now. Please try again in a moment.",
+        content: `⚠️ ${(error as ApiError).message}`,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errorMessage]);
@@ -85,7 +84,7 @@ const ChatBot: React.FC = () => {
           <Sparkles className="text-white/80" />
           AI Financial Assistant
         </h2>
-        <p className="text-white/60">
+        <p className="text-white/75">
           💡 Powered by Claude - Ask me anything about stocks, investing, and market analysis
         </p>
       </div>
@@ -103,7 +102,7 @@ const ChatBot: React.FC = () => {
               <div
                 className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
                   message.role === 'user'
-                    ? 'bg-emerald-700'
+                    ? 'bg-emerald-700 text-onaccent'
                     : 'bg-gradient-to-br from-emerald-800 to-emerald-900'
                 }`}
               >
@@ -118,7 +117,7 @@ const ChatBot: React.FC = () => {
                 <div
                   className={`inline-block rounded-2xl px-6 py-4 ${
                     message.role === 'user'
-                      ? 'bg-emerald-700 text-white'
+                      ? 'bg-emerald-700 text-onaccent'
                       : 'bg-white/5 text-slate-100'
                   }`}
                 >
@@ -159,7 +158,7 @@ const ChatBot: React.FC = () => {
                     <p className="leading-relaxed whitespace-pre-wrap">{message.content}</p>
                   )}
                 </div>
-                <div className="text-xs text-slate-500 mt-2 flex items-center gap-2">
+                <div className="text-sm text-white/60 mt-2 flex items-center gap-2">
                   <span>{message.timestamp.toLocaleTimeString('en-US', {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -185,7 +184,7 @@ const ChatBot: React.FC = () => {
                     className="w-2 h-2 bg-white rounded-full animate-bounce"
                     style={{ animationDelay: '0.4s' }}
                   ></div>
-                  <span className="ml-2 text-sm text-white/60">Thinking...</span>
+                  <span className="ml-2 text-sm text-white/75">Thinking...</span>
                 </div>
               </div>
             </div>
@@ -197,7 +196,7 @@ const ChatBot: React.FC = () => {
         {/* Quick Questions */}
         {messages.length === 1 && (
           <div className="border-t border-white/10 p-4 bg-black">
-            <div className="text-sm text-white/60 mb-3">💡 Quick questions to get started:</div>
+            <div className="text-sm text-white/75 mb-3">💡 Quick questions to get started:</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {quickQuestions.map((question, idx) => (
                 <button
@@ -228,12 +227,12 @@ const ChatBot: React.FC = () => {
             <button
               onClick={handleSend}
               disabled={!input.trim() || isLoading}
-              className="bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/10 disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg transition-colors flex items-center gap-2"
+              className="bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/10 disabled:cursor-not-allowed text-onaccent px-6 py-3 rounded-lg transition-colors flex items-center gap-2"
             >
               <Send size={18} />
             </button>
           </div>
-          <div className="text-xs text-slate-500 mt-2">
+          <div className="text-sm text-white/60 mt-2">
             ⚠️ AI responses are for informational purposes only and should not be considered financial advice.
           </div>
         </div>

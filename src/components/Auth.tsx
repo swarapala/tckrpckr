@@ -95,8 +95,8 @@ const Auth: React.FC = () => {
               }}
               className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors ${
                 isLogin
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-white/5 text-white/60 hover:bg-white/10'
+                  ? 'bg-emerald-700 text-onaccent'
+                  : 'bg-white/5 text-white/75 hover:bg-white/10'
               }`}
             >
               Login
@@ -108,8 +108,8 @@ const Auth: React.FC = () => {
               }}
               className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors ${
                 !isLogin
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-white/5 text-white/60 hover:bg-white/10'
+                  ? 'bg-emerald-700 text-onaccent'
+                  : 'bg-white/5 text-white/75 hover:bg-white/10'
               }`}
             >
               Sign Up
@@ -127,7 +127,7 @@ const Auth: React.FC = () => {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required={!isLogin}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                   placeholder="First and Last Name"
                 />
               </div>
@@ -142,14 +142,14 @@ const Auth: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                 placeholder="you@example.com"
                 />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-white/80 mb-2">
-                Password {!isLogin && <span className="text-white/40 text-xs">(min 6 characters)</span>}
+                Password {!isLogin && <span className="text-white/60 text-sm">(min 6 characters)</span>}
               </label>
               <div className="relative">
                 <input
@@ -158,13 +158,13 @@ const Auth: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
-                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/60 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white/75 transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -179,7 +179,7 @@ const Auth: React.FC = () => {
                 </button>
               </div>
               {!isLogin && password.length > 0 && password.length < 6 && (
-                <p className="text-red-400 text-xs mt-1">Password must be at least 6 characters</p>
+                <p className="text-red-400 text-sm mt-1">Password must be at least 6 characters</p>
               )}
             </div>
 
@@ -205,11 +205,11 @@ const Auth: React.FC = () => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required={!isLogin}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                   placeholder="••••••••"
                 />
                 {confirmPassword && password !== confirmPassword && (
-                  <p className="text-red-400 text-xs mt-1">Passwords don't match</p>
+                  <p className="text-red-400 text-sm mt-1">Passwords don't match</p>
                 )}
               </div>
             )}
@@ -236,7 +236,7 @@ const Auth: React.FC = () => {
 
         {/* Features */}
         <div className="mt-8 text-center">
-          <div className="flex items-center justify-center gap-6 text-sm text-white/50">
+          <div className="flex items-center justify-center gap-6 text-sm text-white/65">
             <div className="flex items-center gap-2">
               <span className="text-green-400">✓</span>
               <span>Real-time data</span>
@@ -253,7 +253,7 @@ const Auth: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-8 text-sm text-white/40">
+        <div className="text-center mt-8 text-sm text-white/60">
           <p>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></p>
         </div>
       </div>
@@ -266,7 +266,7 @@ const Auth: React.FC = () => {
             
             {!resetSent ? (
               <form onSubmit={handlePasswordReset} className="space-y-4">
-                <p className="text-white/60 text-sm mb-4">
+                <p className="text-white/75 text-sm mb-4">
                   Enter your email address and we'll send you a link to reset your password.
                 </p>
                 
@@ -279,7 +279,7 @@ const Auth: React.FC = () => {
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
                     required
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                     placeholder="you@example.com"
                   />
                 </div>
@@ -309,7 +309,7 @@ const Auth: React.FC = () => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/5 py-3 rounded-lg transition-colors"
+                    className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:bg-white/5 py-3 rounded-lg transition-colors"
                   >
                     {loading ? 'Sending...' : 'Send Reset Link'}
                   </button>
@@ -328,7 +328,7 @@ const Auth: React.FC = () => {
                     setResetEmail('');
                     setError('');
                   }}
-                  className="bg-emerald-700 hover:bg-emerald-800 px-6 py-3 rounded-lg transition-colors"
+                  className="bg-emerald-700 text-onaccent hover:bg-emerald-800 px-6 py-3 rounded-lg transition-colors"
                 >
                   Close
                 </button>

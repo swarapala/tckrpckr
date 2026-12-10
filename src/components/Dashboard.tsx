@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Settings from './Settings';
-import { TrendingUp, BarChart3, BookOpen, MessageSquare, Settings as SettingsIcon, Search, Bell, Filter, Star } from 'lucide-react';
+import { TrendingUp, BarChart3, BookOpen, MessageSquare, Settings as SettingsIcon, Search, Filter, Star } from 'lucide-react';
 import MarketOverview from './MarketOverview';
 import News from './News';
 import ChatBot from './ChatBot';
@@ -9,6 +9,8 @@ import StockAnalysis from './StockAnalysis';
 import Portfolio from './Portfolio';
 import { useAuth } from '../contexts/AuthContext';
 import Watchlist from './Watchlist';
+import { useResolvedTheme } from '../lib/preferences';
+import { APP_VERSION } from '../lib/version';
 
 
 type View = 'market' | 'analysis' | 'portfolio' | 'news' | 'chat' | 'screener' | 'watchlist' | 'settings';
@@ -18,6 +20,15 @@ const Dashboard: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const { signOut, user } = useAuth();
+  const theme = useResolvedTheme();
+
+  // Apply the chosen theme while signed in (sign-in pages keep the dark look)
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
+  }, [theme]);
   const navigationItems = [
     { id: 'market' as View, label: 'Market', icon: TrendingUp },
     { id: 'analysis' as View, label: 'Analysis', icon: BarChart3 },
@@ -70,9 +81,10 @@ const Dashboard: React.FC = () => {
   }, []);
 
   return (
-<div className="flex h-screen" style={{ background: 'linear-gradient(135deg, #021008 0%, #000000 50%, #021008 100%)' }}>      <button
+<div className="flex h-screen bg-page">      <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 bg-white/5 p-3 rounded-lg shadow-lg"
+        className="lg:hidden fixed top-4 left-4 z-50 bg-chrome border border-white/15 p-3 rounded-lg shadow-lg"
+        aria-label="Open menu"
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -90,19 +102,18 @@ const Dashboard: React.FC = () => {
       {/* Sidebar */}
       <aside 
   className={`
-    fixed lg:relative inset-y-0 left-0 z-40
+    fixed lg:relative inset-y-0 left-0 z-40 bg-chrome
     w-64 border-r border-white/10 flex flex-col
     transform transition-transform duration-300 ease-in-out
     ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
   `}
-  style={{ background: '#021008' }}
 >
         <div className="p-6 border-b border-white/10">
           <h1 className="text-2xl font-bold">
             <span className="text-green-400">tckr</span>
             <span className="text-red-400">pckr</span>
           </h1>
-          <p className="text-xs text-white/60 mt-1">AI-Powered Stock Analysis</p>
+          <p className="text-sm text-white/75 mt-1">AI-Powered Stock Analysis</p>
         </div>
         
         <nav className="flex-1 p-4">
@@ -115,10 +126,11 @@ const Dashboard: React.FC = () => {
                   setCurrentView(item.id);
                   setSidebarOpen(false); // Close sidebar on mobile when item clicked
                 }}
+                aria-current={currentView === item.id ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-2 transition-colors ${
   currentView === item.id
     ? 'bg-black text-white border border-white/30'
-    : 'text-white/60 hover:bg-black/50 hover:text-white/90'
+    : 'text-white/75 hover:bg-black/50 hover:text-white/90'
 }`}
               >
                 <Icon size={20} />
@@ -130,8 +142,16 @@ const Dashboard: React.FC = () => {
 
        <div className="p-4 border-t border-white/10">
           <button
-            onClick={() => setCurrentView('settings')}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-white/60 hover:bg-white/5 hover:text-white/90 transition-colors"
+            onClick={() => {
+              setCurrentView('settings');
+              setSidebarOpen(false);
+            }}
+            aria-current={currentView === 'settings' ? 'page' : undefined}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+              currentView === 'settings'
+                ? 'bg-black text-white border border-white/30'
+                : 'text-white/75 hover:bg-black/50 hover:text-white/90'
+            }`}
           >
             <SettingsIcon size={20} />
             <span className="font-medium">Settings</span>
@@ -142,12 +162,13 @@ const Dashboard: React.FC = () => {
       {/* Main Content */}
       <main className="flex-1 overflow-hidden flex flex-col">
         {/* Top Bar */}
-<header className="h-16 border-b border-white/10 flex items-center justify-between px-6" style={{ background: '#021008' }}>
+<header className="min-h-16 py-2 gap-4 border-b border-white/10 flex items-center justify-between px-6 bg-chrome">
           <div className="flex items-center gap-4 flex-1 max-w-2xl">
-            <Search className="text-white/60" size={20} />
+            <Search className="text-white/75" size={20} />
             <input
               type="text"
-              placeholder="Search stocks, ETFs, or ask a question..."
+              placeholder="Look up a stock by ticker (e.g. AAPL), then press Enter"
+              aria-label="Look up a stock by ticker"
               className="flex-1 bg-white/5 border border-white/15 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               onKeyPress={(e) => {
   if (e.key === 'Enter') {
@@ -166,21 +187,17 @@ const Dashboard: React.FC = () => {
             />
           </div>
           <div className="flex items-center gap-4">
-            <button className="relative p-2 hover:bg-white/5 rounded-lg transition-colors">
-              <Bell size={20} className="text-white/60" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-emerald-600 rounded-full"></span>
-            </button>
             <div className="flex items-center gap-3">
   <div className="w-8 h-8 rounded-full bg-white/20"></div>
   <div className="text-sm">
     <div className="font-medium">{user?.user_metadata?.full_name || 'User'}</div>
-    <div className="text-xs text-white/60">{user?.email}</div>
+    <div className="text-sm text-white/75">{user?.email}</div>
   </div>
   <button
     onClick={signOut}
-    className="ml-2 px-3 py-1 text-xs bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors"
+    className="ml-2 px-3 py-1 text-sm bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors"
   >
-    Logout
+    Sign out
   </button>
 </div>
           </div>
@@ -204,14 +221,14 @@ const Dashboard: React.FC = () => {
         </div>
         
         {/* Footer */}
-        <footer className="border-t border-white/10 bg-black px-6 py-4">
-          <div className="flex items-center justify-between text-sm text-white/60">
+        <footer className="border-t border-white/10 bg-chrome px-6 py-4">
+          <div className="flex items-center justify-between text-sm text-white/75">
             <div className="flex items-center gap-4">
               <span>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></span>              
-              <span className="text-white/40">•</span>
-              <span>v1.0.0 Beta</span>
-              <span className="text-white/40">•</span>
-              <span className="text-white/40 text-xs">Press "/" to search, 1-6 for navigation</span>
+              <span className="text-white/60">•</span>
+              <span>v{APP_VERSION} Beta</span>
+              <span className="text-white/60">•</span>
+              <span className="text-white/60 text-sm">Press "/" to search, 1-6 for navigation</span>
             </div>
             <div className="flex items-center gap-4">
               <a href="#" className="hover:text-white/90 transition-colors">Terms</a>

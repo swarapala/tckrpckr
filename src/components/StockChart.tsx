@@ -11,6 +11,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
+import { useResolvedTheme } from '../lib/preferences';
 
 interface ChartDataPoint {
   date: string;
@@ -27,8 +28,19 @@ interface StockChartProps {
 }
 
 const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
-  const [showBollinger, setShowBollinger] = useState(true);
+  const [showBollinger, setShowBollinger] = useState(false);
   const [showSMA, setShowSMA] = useState(true);
+  const theme = useResolvedTheme();
+  const colors =
+    theme === 'light'
+      ? { grid: '#d1d5db', axis: '#4b5563', tooltipBg: '#ffffff', tooltipBorder: '#d1d5db' }
+      : { grid: '#334155', axis: '#cbd5e1', tooltipBg: '#1e293b', tooltipBorder: '#334155' };
+
+  // Short ranges (1D, 5D) have several points per day, so label them with times
+  const isIntraday =
+    !!data && data.length > 1 &&
+    new Date(data[data.length - 1].date).getTime() - new Date(data[0].date).getTime() < 7 * 24 * 60 * 60 * 1000;
+  const minClose = data && data.length ? Math.min(...data.map((d) => d.close)) : 0;
 
   const chartData = useMemo(() => {
     if (!data || data.length === 0) return [];
@@ -72,12 +84,11 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
       bollingerUpper: bollinger[idx].upper,
       bollingerMiddle: bollinger[idx].middle,
       bollingerLower: bollinger[idx].lower,
-      displayDate: new Date(point.date).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-      }),
+      displayDate: isIntraday
+        ? new Date(point.date).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+        : new Date(point.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }),
     }));
-  }, [data]);
+  }, [data, isIntraday]);
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (!active || !payload || !payload.length) return null;
@@ -85,40 +96,40 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
     const data = payload[0].payload;
     return (
       <div className="bg-white/5 border border-white/15 rounded-lg p-4 shadow-xl">
-        <p className="text-sm text-white/60 mb-2">{data.displayDate}</p>
+        <p className="text-sm text-white/75 mb-2">{data.displayDate}</p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between gap-4">
-            <span className="text-white/60">Close:</span>
+            <span className="text-white/75">Close:</span>
             <span className="font-semibold">${data.close.toFixed(2)}</span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-white/60">High:</span>
+            <span className="text-white/75">High:</span>
             <span className="text-green-400">${data.high.toFixed(2)}</span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-white/60">Low:</span>
+            <span className="text-white/75">Low:</span>
             <span className="text-red-400">${data.low.toFixed(2)}</span>
           </div>
           {showSMA && data.sma20 && (
             <div className="flex justify-between gap-4">
-              <span className="text-white/60">SMA20:</span>
+              <span className="text-white/75">SMA20:</span>
               <span className="text-white/80">${data.sma20.toFixed(2)}</span>
             </div>
           )}
           {showSMA && data.sma50 && (
             <div className="flex justify-between gap-4">
-              <span className="text-white/60">SMA50:</span>
+              <span className="text-white/75">SMA50:</span>
               <span className="text-purple-400">${data.sma50.toFixed(2)}</span>
             </div>
           )}
           {showBollinger && data.bollingerUpper && (
             <>
               <div className="flex justify-between gap-4">
-                <span className="text-white/60">BB Upper:</span>
+                <span className="text-white/75">BB Upper:</span>
                 <span className="text-orange-400">${data.bollingerUpper.toFixed(2)}</span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-white/60">BB Lower:</span>
+                <span className="text-white/75">BB Lower:</span>
                 <span className="text-cyan-400">${data.bollingerLower.toFixed(2)}</span>
               </div>
             </>
@@ -130,7 +141,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
   if (!chartData || chartData.length === 0) {
     return (
-      <div className="flex items-center justify-center h-96 text-white/60">
+      <div className="flex items-center justify-center h-96 text-white/75">
         No chart data available
       </div>
     );
@@ -161,19 +172,19 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
       <ResponsiveContainer width="100%" height={400}>
         <LineChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
           <XAxis
             dataKey="displayDate"
-            stroke="#94a3b8"
-            style={{ fontSize: '12px' }}
+            stroke={colors.axis}
+            style={{ fontSize: '14px' }}
             tickLine={false}
           />
           <YAxis
-            stroke="#94a3b8"
-            style={{ fontSize: '12px' }}
+            stroke={colors.axis}
+            style={{ fontSize: '14px' }}
             tickLine={false}
-            domain={['dataMin - 5', 'dataMax + 5']}
-            tickFormatter={(value) => `$${value.toFixed(0)}`}
+            domain={['auto', 'auto']}
+            tickFormatter={(value) => `$${value.toFixed(minClose < 20 ? 2 : 0)}`}
           />
           <Tooltip content={<CustomTooltip />} />
           <Legend />
@@ -235,23 +246,28 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
       <ResponsiveContainer width="100%" height={150}>
         <AreaChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
           <XAxis
             dataKey="displayDate"
-            stroke="#94a3b8"
-            style={{ fontSize: '12px' }}
+            stroke={colors.axis}
+            style={{ fontSize: '14px' }}
             tickLine={false}
           />
           <YAxis
-            stroke="#94a3b8"
-            style={{ fontSize: '12px' }}
+            stroke={colors.axis}
+            style={{ fontSize: '14px' }}
             tickLine={false}
-            tickFormatter={(value) => `${(value / 1e6).toFixed(1)}M`}
+            tickCount={3}
+            allowDecimals={false}
+            width={70}
+            tickFormatter={(value) =>
+              new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+            }
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: '#1e293b',
-              border: '1px solid #334155',
+              backgroundColor: colors.tooltipBg,
+              border: `1px solid ${colors.tooltipBorder}`,
               borderRadius: '0.5rem',
             }}
           />

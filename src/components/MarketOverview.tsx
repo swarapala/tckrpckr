@@ -1,70 +1,44 @@
 import React from 'react';
-import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { TrendingUp, TrendingDown, Activity } from 'lucide-react';
-import { fetchStockQuote } from '../services/api';
+import { fetchQuotes, fetchMovers, fetchSectors, ApiError } from '../services/api';
+
+const INDEX_FUNDS = [
+  { name: 'S&P 500', symbol: 'SPY' },
+  { name: 'Dow Jones', symbol: 'DIA' },
+  { name: 'Nasdaq 100', symbol: 'QQQ' },
+  { name: 'Russell 2000', symbol: 'IWM' },
+];
 
 const MarketOverview: React.FC = () => {
-  const [indices, setIndices] = useState([
-    { name: 'S&P 500', symbol: 'SPY', price: 0, change: 0, changePercent: 0 },
-    { name: 'Dow Jones', symbol: 'DIA', price: 0, change: 0, changePercent: 0 },
-    { name: 'Nasdaq', symbol: 'QQQ', price: 0, change: 0, changePercent: 0 },
-    { name: 'Russell 2000', symbol: 'IWM', price: 0, change: 0, changePercent: 0 },
-  ]);
-  const [loading, setLoading] = useState(true);
+  const indicesQuery = useQuery({
+    queryKey: ['quotes', 'indices'],
+    queryFn: () => fetchQuotes(INDEX_FUNDS.map((i) => i.symbol)),
+    refetchInterval: 60000,
+  });
+  const moversQuery = useQuery({ queryKey: ['movers'], queryFn: fetchMovers, refetchInterval: 5 * 60000 });
+  const sectorsQuery = useQuery({ queryKey: ['sectors'], queryFn: fetchSectors, refetchInterval: 60000 });
 
-  useEffect(() => {
-    const loadIndices = async () => {
-      setLoading(true);
-      try {
-        const symbols = ['SPY', 'DIA', 'QQQ', 'IWM'];
-        const names = ['S&P 500', 'Dow Jones', 'Nasdaq', 'Russell 2000'];
-        
-        const data = await Promise.all(
-          symbols.map(symbol => fetchStockQuote(symbol))
-        );
-        
-        const updatedIndices = data.map((quote, idx) => ({
-          name: names[idx],
-          symbol: symbols[idx],
-          price: quote.price || 0,
-          change: quote.change || 0,
-          changePercent: (quote.changePercent || 0) * 100,
-        }));
-        
-        setIndices(updatedIndices);
-      } catch (error) {
-        console.error('Error loading indices:', error);
-      } finally {
-        setLoading(false);
-      }
+  const loading = indicesQuery.isLoading;
+  const indices = INDEX_FUNDS.map((fund) => {
+    const q = indicesQuery.data?.find((d) => d.symbol === fund.symbol);
+    return {
+      ...fund,
+      price: q?.price ?? null,
+      change: q?.change ?? 0,
+      changePercent: (q?.changePercent ?? 0) * 100,
     };
-    
-    loadIndices();
-    const interval = setInterval(loadIndices, 60000); // Update every minute
-    return () => clearInterval(interval);
-  }, []);
+  }).filter((i) => i.price != null);
 
   const topMovers = {
-    gainers: [
-      { symbol: 'NVDA', name: 'NVIDIA Corp', price: 875.28, change: 45.32, changePercent: 5.46 },
-      { symbol: 'AMD', name: 'Advanced Micro Devices', price: 187.45, change: 8.92, changePercent: 5.00 },
-      { symbol: 'TSLA', name: 'Tesla Inc', price: 238.45, change: 9.87, changePercent: 4.32 },
-    ],
-    losers: [
-      { symbol: 'COIN', name: 'Coinbase Global', price: 145.23, change: -12.45, changePercent: -7.90 },
-      { symbol: 'RIVN', name: 'Rivian Automotive', price: 18.34, change: -1.23, changePercent: -6.28 },
-      { symbol: 'LCID', name: 'Lucid Group', price: 3.45, change: -0.18, changePercent: -4.96 },
-    ],
+    gainers: (moversQuery.data?.gainers || []).slice(0, 5),
+    losers: (moversQuery.data?.losers || []).slice(0, 5),
   };
 
-  const sectorPerformance = [
-    { name: 'Technology', change: 1.2, color: 'bg-emerald-600' },
-    { name: 'Healthcare', change: 0.8, color: 'bg-emerald-500' },
-    { name: 'Financials', change: 0.5, color: 'bg-green-300' },
-    { name: 'Consumer Discretionary', change: -0.3, color: 'bg-red-300' },
-    { name: 'Energy', change: -0.7, color: 'bg-red-400' },
-    { name: 'Utilities', change: -1.1, color: 'bg-red-500' },
-  ];
+  const sectorPerformance = sectorsQuery.data || [];
+  const maxSectorMove = Math.max(1, ...sectorPerformance.map((s) => Math.abs(s.changePercent)));
+
+  const errorText = (err: unknown) => (err as ApiError)?.message || 'Data unavailable right now.';
 
   return (
     <div className="space-y-6">
@@ -74,6 +48,8 @@ const MarketOverview: React.FC = () => {
           Major Indices
           {loading && <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-emerald-600"></div>}
         </h2>
+        {indicesQuery.error && <p className="text-white/75 mb-4">{errorText(indicesQuery.error)}</p>}
+        <p className="text-white/75 mb-4">Tracked with the index funds shown (prices are per fund share).</p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {indices.map((index) => (
             <div
@@ -81,12 +57,12 @@ const MarketOverview: React.FC = () => {
               className="bg-black rounded-xl p-6 border border-white/10 hover:border-white/15 transition-colors"
             >
               <div className="flex items-center justify-between mb-2">
-                <div className="text-sm text-white/60">{index.name}</div>
-                <span className="px-2 py-1 bg-white/5 rounded text-xs font-semibold">
+                <div className="text-sm text-white/75">{index.name}</div>
+                <span className="px-2 py-1 bg-white/5 rounded text-sm font-semibold">
                   {index.symbol}
                 </span>
               </div>
-              <div className="text-2xl font-bold mb-2">{index.price.toLocaleString()}</div>
+              <div className="text-2xl font-bold mb-2">${index.price!.toFixed(2)}</div>
               <div
                 className={`flex items-center gap-2 ${
                   index.change >= 0 ? 'text-green-400' : 'text-red-400'
@@ -113,6 +89,10 @@ const MarketOverview: React.FC = () => {
             Top Gainers
           </h3>
           <div className="space-y-3">
+            {moversQuery.error && <p className="text-white/75">{errorText(moversQuery.error)}</p>}
+            {!moversQuery.error && !moversQuery.isLoading && topMovers.gainers.length === 0 && (
+              <p className="text-white/75">No data yet today.</p>
+            )}
             {topMovers.gainers.map((stock) => (
               <div
                 key={stock.symbol}
@@ -120,7 +100,6 @@ const MarketOverview: React.FC = () => {
               >
                 <div>
                   <div className="font-semibold">{stock.symbol}</div>
-                  <div className="text-sm text-white/60">{stock.name}</div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">${stock.price.toFixed(2)}</div>
@@ -140,6 +119,10 @@ const MarketOverview: React.FC = () => {
             Top Losers
           </h3>
           <div className="space-y-3">
+            {moversQuery.error && <p className="text-white/75">{errorText(moversQuery.error)}</p>}
+            {!moversQuery.error && !moversQuery.isLoading && topMovers.losers.length === 0 && (
+              <p className="text-white/75">No data yet today.</p>
+            )}
             {topMovers.losers.map((stock) => (
               <div
                 key={stock.symbol}
@@ -147,7 +130,6 @@ const MarketOverview: React.FC = () => {
               >
                 <div>
                   <div className="font-semibold">{stock.symbol}</div>
-                  <div className="text-sm text-white/60">{stock.name}</div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">${stock.price.toFixed(2)}</div>
@@ -167,26 +149,28 @@ const MarketOverview: React.FC = () => {
           <Activity className="text-white/80" />
           Sector Performance
         </h3>
+        <p className="text-white/75 mb-4">Today's change for each S&amp;P sector fund.</p>
+        {sectorsQuery.error && <p className="text-white/75">{errorText(sectorsQuery.error)}</p>}
         <div className="space-y-4">
           {sectorPerformance.map((sector) => (
-            <div key={sector.name}>
+            <div key={sector.symbol}>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{sector.name}</span>
+                <span className="font-medium">{sector.name} <span className="text-white/75">({sector.symbol})</span></span>
                 <span
                   className={`text-sm font-semibold ${
-                    sector.change >= 0 ? 'text-green-400' : 'text-red-400'
+                    sector.changePercent >= 0 ? 'text-green-400' : 'text-red-400'
                   }`}
                 >
-                  {sector.change >= 0 ? '+' : ''}
-                  {sector.change.toFixed(2)}%
+                  {sector.changePercent >= 0 ? '+' : ''}
+                  {sector.changePercent.toFixed(2)}%
                 </span>
               </div>
               <div className="relative w-full bg-white/5 rounded-full h-2">
                 <div
-                  className={`absolute h-2 rounded-full ${sector.color} transition-all duration-500`}
+                  className={`absolute h-2 rounded-full ${sector.changePercent >= 0 ? 'bg-emerald-500' : 'bg-red-400'} transition-all duration-500`}
                   style={{
-                    width: `${Math.abs(sector.change) * 10}%`,
-                    left: sector.change >= 0 ? '50%' : `${50 - Math.abs(sector.change) * 10}%`,
+                    width: `${(Math.abs(sector.changePercent) / maxSectorMove) * 50}%`,
+                    left: sector.changePercent >= 0 ? '50%' : `${50 - (Math.abs(sector.changePercent) / maxSectorMove) * 50}%`,
                   }}
                 ></div>
                 <div className="absolute left-1/2 top-0 w-px h-2 bg-white/20"></div>
@@ -196,24 +180,6 @@ const MarketOverview: React.FC = () => {
         </div>
       </div>
 
-      {/* Market Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-black rounded-xl p-6 border border-white/10">
-          <div className="text-sm text-white/60 mb-2">Market Breadth</div>
-          <div className="text-2xl font-bold mb-1">52% Bullish</div>
-          <div className="text-sm text-green-400">1,456 advancing, 1,342 declining</div>
-        </div>
-        <div className="bg-black rounded-xl p-6 border border-white/10">
-          <div className="text-sm text-white/60 mb-2">VIX (Fear Index)</div>
-          <div className="text-2xl font-bold mb-1">14.23</div>
-          <div className="text-sm text-green-400">-0.45 (-3.07%)</div>
-        </div>
-        <div className="bg-black rounded-xl p-6 border border-white/10">
-          <div className="text-sm text-white/60 mb-2">Put/Call Ratio</div>
-          <div className="text-2xl font-bold mb-1">0.87</div>
-          <div className="text-sm text-white/60">Neutral sentiment</div>
-        </div>
-      </div>
     </div>
   );
 };

@@ -1,20 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Newspaper, Clock, ExternalLink } from 'lucide-react';
-
-interface Article {
-  id: number;
-  title: string;
-  source: string;
-  url: string;
-  image: string;
-  publishedAt: number;
-  summary: string;
-}
+import { fetchNews, NewsArticle as Article, ApiError } from '../services/api';
 
 const News: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('general');
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const categories = [
     { label: 'General', value: 'general' },
@@ -30,13 +22,11 @@ const News: React.FC = () => {
   const loadNews = async () => {
     setLoading(true);
     try {
-      const apiUrl = (import.meta as any).env.VITE_APP_API_URL;
-      const baseUrl = apiUrl.replace('/api', '');
-      const response = await fetch(`${baseUrl}/api/news?category=${selectedCategory}`);
-      const data = await response.json();
-      setArticles(data);
-    } catch (error) {
-      console.error('Error loading news:', error);
+      setArticles(await fetchNews(selectedCategory));
+      setError(null);
+    } catch (err) {
+      setArticles([]);
+      setError((err as ApiError).message);
     } finally {
       setLoading(false);
     }
@@ -81,7 +71,7 @@ const News: React.FC = () => {
             <Newspaper className="text-white/80" />
             Market News
           </h2>
-          <p className="text-white/60 mt-2">
+          <p className="text-white/75 mt-2">
             Stay updated with the latest financial news from Finnhub
           </p>
         </div>
@@ -95,8 +85,8 @@ const News: React.FC = () => {
             onClick={() => setSelectedCategory(cat.value)}
             className={`px-4 py-2 rounded-lg text-sm transition-colors ${
               selectedCategory === cat.value
-                ? 'bg-emerald-700 text-white'
-                : 'bg-white/5 text-white/60 hover:bg-white/10'
+                ? 'bg-emerald-700 text-onaccent'
+                : 'bg-white/5 text-white/75 hover:bg-white/10'
             }`}
           >
             {cat.label}
@@ -137,13 +127,13 @@ const News: React.FC = () => {
                     <h3 className="font-semibold text-lg group-hover:text-emerald-400 transition-colors line-clamp-2">
                       {article.title}
                     </h3>
-                    <ExternalLink size={16} className="text-white/40 flex-shrink-0 mt-1" />
+                    <ExternalLink size={16} className="text-white/60 flex-shrink-0 mt-1" />
                   </div>
                   
-                  <p className="text-sm text-white/60 mb-3 line-clamp-2">{article.summary}</p>
+                  <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>
                   
-                  <div className="flex items-center gap-4 text-xs text-white/40">
-                    <span className="font-semibold text-white/60">{article.source}</span>
+                  <div className="flex items-center gap-4 text-sm text-white/60">
+                    <span className="font-semibold text-white/75">{article.source}</span>
                     <span>•</span>
                     <div className="flex items-center gap-1">
                       <Clock size={12} />
@@ -157,8 +147,8 @@ const News: React.FC = () => {
         ) : (
           <div className="bg-black rounded-xl p-12 border border-white/10 text-center">
             <Newspaper size={48} className="mx-auto text-white/20 mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No news available</h3>
-            <p className="text-white/60">Try selecting a different category</p>
+            <h3 className="text-xl font-semibold mb-2">{error ? "News couldn't be loaded" : 'No news available'}</h3>
+            <p className="text-white/75">{error || 'Try selecting a different category'}</p>
           </div>
         )}
       </div>
