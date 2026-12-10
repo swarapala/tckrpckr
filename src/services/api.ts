@@ -1,196 +1,130 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
+import { supabase } from '../lib/supabase';
 
 const API_BASE_URL = (import.meta as any).env.VITE_APP_API_URL || 'http://localhost:3001/api';
 
-export const fetchStockQuote = async (ticker: string) => {
+const client = axios.create({ baseURL: API_BASE_URL, timeout: 90000 });
+
+// Send the signed-in user's session token with every request
+client.interceptors.request.use(async (config) => {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (token) {
+    config.headers = config.headers || {};
+    (config.headers as any).Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+/** Error with a message that is safe to show to users. */
+export class ApiError extends Error {
+  status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+function toApiError(error: unknown): ApiError {
+  const err = error as AxiosError<{ error?: string }>;
+  const status = err.response?.status;
+  const serverMessage = err.response?.data?.error;
+  if (serverMessage) return new ApiError(serverMessage, status);
+  if (status === 401) return new ApiError('Please sign in again.', status);
+  if (!err.response) return new ApiError('Could not reach the server. Check your connection and try again.');
+  return new ApiError('Something went wrong. Please try again.', status);
+}
+
+async function get<T>(url: string, params?: Record<string, string>): Promise<T> {
   try {
-    const response = await axios.get(`${API_BASE_URL}/quote/${ticker}`);
+    const response = await client.get<T>(url, { params });
     return response.data;
   } catch (error) {
-    console.error('Error fetching quote:', error);
-    return {
-      symbol: ticker,
-      name: `${ticker} Inc.`,
-      price: 150.25,
-      change: 2.5,
-      changePercent: 0.0169,
-      marketCap: 2500000000000,
-      pe: 28.5,
-      fiftyTwoWeekHigh: 180.0,
-      fiftyTwoWeekLow: 120.0,
-      avgVolume: 50000000,
-      beta: 1.2,
-      exchange: 'NASDAQ',
-    };
+    throw toApiError(error);
   }
-};
+}
 
-export const fetchStockData = async (ticker: string, timeRange: string) => {
+export interface Quote {
+  symbol: string;
+  name?: string;
+  exchange?: string;
+  price: number | null;
+  previousClose: number | null;
+  change: number | null;
+  /** Fraction: 0.012 means +1.2% */
+  changePercent: number | null;
+  volume: number | null;
+  fiftyTwoWeekHigh: number | null;
+  fiftyTwoWeekLow: number | null;
+  avgVolume: number | null;
+  asOf: string | null;
+}
+
+export interface PricePoint {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface Mover {
+  symbol: string;
+  price: number;
+  change: number;
+  /** Percentage: 5.4 means +5.4% */
+  changePercent: number;
+}
+
+export interface Sector {
+  symbol: string;
+  name: string;
+  /** Percentage: 1.2 means +1.2% */
+  changePercent: number;
+}
+
+export interface NewsArticle {
+  id: number;
+  title: string;
+  source: string;
+  url: string;
+  image: string;
+  publishedAt: number;
+  summary: string;
+}
+
+export const fetchStockQuote = (ticker: string) =>
+  get<Quote>(`/quote/${encodeURIComponent(ticker)}`);
+
+export const fetchQuotes = (tickers: string[]) =>
+  get<Quote[]>('/quotes', { symbols: tickers.join(',') });
+
+export const fetchStockData = (ticker: string, timeRange: string) =>
+  get<PricePoint[]>(`/historical/${encodeURIComponent(ticker)}`, { range: timeRange });
+
+export const fetchMovers = () =>
+  get<{ gainers: Mover[]; losers: Mover[]; lastUpdated: string | null }>('/market/movers');
+
+export const fetchSectors = () => get<Sector[]>('/market/sectors');
+
+export interface MarketClock {
+  isOpen: boolean;
+  nextOpen: string;
+  nextClose: string;
+  timestamp: string;
+}
+
+export const fetchMarketClock = () => get<MarketClock>('/market/clock');
+
+export const fetchNews = (category = 'general') => get<NewsArticle[]>('/news', { category });
+
+export const chatWithAI = async (message: string): Promise<{ response: string }> => {
   try {
-    const response = await axios.get(`${API_BASE_URL}/historical/${ticker}`, {
-      params: { range: timeRange },
-    });
+    const response = await client.post<{ response: string }>('/chat', { message });
     return response.data;
   } catch (error) {
-    console.error('Error fetching historical data:', error);
-    return generateMockHistoricalData(timeRange);
+    throw toApiError(error);
   }
-};
-
-export const fetchOptionsChain = async (ticker: string) => {
-  try {
-    const response = await axios.get(`${API_BASE_URL}/options/${ticker}`);
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching options:', error);
-    return {
-      calls: generateMockOptions('call'),
-      puts: generateMockOptions('put'),
-    };
-  }
-};
-
-export const getRecommendations = async (ticker: string) => {
-  try {
-    const response = await axios.get(`${API_BASE_URL}/recommendations/${ticker}`);
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching recommendations:', error);
-    return generateMockRecommendations(ticker);
-  }
-};
-
-export const fetchNews = async (ticker?: string) => {
-  try {
-    const url = ticker 
-      ? `${API_BASE_URL}/news/${ticker}`
-      : `${API_BASE_URL}/news`;
-    const response = await axios.get(url);
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching news:', error);
-    return generateMockNews();
-  }
-};
-
-export const chatWithAI = async (message: string, context?: any) => {
-  try {
-    const response = await axios.post(`${API_BASE_URL}/chat`, {
-      message,
-      context,
-    });
-    return response.data;
-  } catch (error) {
-    console.error('Error chatting with AI:', error);
-    return {
-      response: "I'm having trouble connecting right now. Please try again later.",
-    };
-  }
-};
-
-const generateMockHistoricalData = (timeRange: string) => {
-  const days = timeRange === '1D' ? 1 : timeRange === '5D' ? 5 : timeRange === '1M' ? 30 : 90;
-  const data = [];
-  const basePrice = 150;
-
-  for (let i = days; i >= 0; i--) {
-    const date = new Date();
-    date.setDate(date.getDate() - i);
-    
-    const volatility = Math.random() * 5 - 2.5;
-    const close = basePrice + volatility + (Math.random() * 10 - 5);
-    
-    data.push({
-      date: date.toISOString().split('T')[0],
-      open: close + (Math.random() * 2 - 1),
-      high: close + Math.abs(Math.random() * 3),
-      low: close - Math.abs(Math.random() * 3),
-      close,
-      volume: Math.floor(Math.random() * 50000000) + 10000000,
-    });
-  }
-
-  return data;
-};
-
-const generateMockOptions = (type: 'call' | 'put') => {
-  const options: any[] = [];
-  const strikes = [140, 145, 150, 155, 160, 165, 170];
-  const expirations = [7, 14, 30, 60, 90];
-
-  strikes.forEach(strike => {
-    expirations.forEach(days => {
-      const expiration = new Date();
-      expiration.setDate(expiration.getDate() + days);
-      
-      options.push({
-        strike,
-        expiration: expiration.toISOString().split('T')[0],
-        daysToExpiration: days,
-        lastPrice: Math.random() * 10 + 1,
-        bid: Math.random() * 9 + 0.5,
-        ask: Math.random() * 10 + 1,
-        volume: Math.floor(Math.random() * 1000),
-        openInterest: Math.floor(Math.random() * 5000),
-        impliedVolatility: Math.random() * 0.5 + 0.2,
-        inTheMoney: type === 'call' ? strike < 150 : strike > 150,
-      });
-    });
-  });
-
-  return options;
-};
-
-const generateMockRecommendations = (ticker: string) => {
-  return {
-    similar: [
-      {
-        symbol: 'MSFT',
-        name: 'Microsoft Corporation',
-        price: 380.50,
-        change: 2.3,
-        changePercent: 0.61,
-        rating: 'Buy',
-        similarity: 0.85,
-        reason: 'Similar tech sector, comparable market cap',
-      },
-    ],
-    diversification: [
-      {
-        sector: 'Healthcare',
-        reason: 'Low correlation with tech sector',
-        suggestions: ['JNJ', 'UNH', 'PFE'],
-        recommendedWeight: 15,
-      },
-    ],
-    insights: [
-      {
-        title: 'Strong Technical Setup',
-        description: 'Price above 50-day MA with increasing volume',
-        confidence: 0.75,
-      },
-    ],
-  };
-};
-
-const generateMockNews = () => {
-  return [
-    {
-      id: 1,
-      title: 'Market Rallies on Fed Comments',
-      summary: 'Federal Reserve signals potential pause in rate hikes',
-      source: 'Financial Times',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      sentiment: 'positive',
-    },
-  ];
-};
-
-export default {
-  fetchStockQuote,
-  fetchStockData,
-  fetchOptionsChain,
-  getRecommendations,
-  fetchNews,
-  chatWithAI,
 };
