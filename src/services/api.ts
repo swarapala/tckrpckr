@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import { supabase } from '../lib/supabase';
 
-const API_BASE_URL = (import.meta as any).env.VITE_APP_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL = (import.meta as any).env.VITE_APP_API_URL || '/api';
 
 const client = axios.create({ baseURL: API_BASE_URL, timeout: 90000 });
 
