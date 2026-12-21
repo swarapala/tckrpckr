@@ -62,11 +62,11 @@ const ResetPassword: React.FC = () => {
 
   if (!validLink) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
-        <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md w-full text-center">
-          <div className="text-6xl mb-4">⚠️</div>
+      <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
+        <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md w-full text-center">
+          
           <h2 className="text-2xl font-bold mb-2">Invalid Reset Link</h2>
-          <p className="text-white/60 mb-6">
+          <p className="text-white/75 mb-6">
             This password reset link is invalid or has expired. Redirecting...
           </p>
         </div>
@@ -76,11 +76,11 @@ const ResetPassword: React.FC = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
-        <div className="bg-black border border-white/10 rounded-2xl p-8 max-w-md w-full text-center">
-          <div className="text-6xl mb-4">✅</div>
+      <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
+        <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md w-full text-center">
+          
           <h2 className="text-2xl font-bold mb-2">Password Reset Successful!</h2>
-          <p className="text-white/60 mb-6">
+          <p className="text-white/75 mb-6">
             Your password has been updated. Redirecting to login...
           </p>
         </div>
@@ -89,7 +89,7 @@ const ResetPassword: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-black to-emerald-960 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -101,13 +101,13 @@ const ResetPassword: React.FC = () => {
         </div>
 
         {/* Reset Form */}
-        <div className="bg-black rounded-2xl p-8 border border-white/10 shadow-2xl">
+        <div className="panel-ticks bg-black rounded-xl p-8 border border-white/10">
           <h2 className="text-2xl font-bold mb-6">Create New Password</h2>
 
           <form onSubmit={handleResetPassword} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-white/80 mb-2">
-                New Password <span className="text-white/40 text-xs">(min 6 characters)</span>
+                New Password <span className="text-white/60 text-sm">(min 6 characters)</span>
               </label>
               <div className="relative">
                 <input
@@ -116,13 +116,13 @@ const ResetPassword: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
-                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/60 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white/75 transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -137,7 +137,7 @@ const ResetPassword: React.FC = () => {
                 </button>
               </div>
               {password.length > 0 && password.length < 6 && (
-                <p className="text-red-400 text-xs mt-1">Password must be at least 6 characters</p>
+                <p className="text-red-400 text-sm mt-1">Password must be at least 6 characters</p>
               )}
             </div>
 
@@ -150,11 +150,11 @@ const ResetPassword: React.FC = () => {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/30"
+                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
                 placeholder="••••••••"
               />
               {confirmPassword && password !== confirmPassword && (
-                <p className="text-red-400 text-xs mt-1">Passwords don't match</p>
+                <p className="text-red-400 text-sm mt-1">Passwords don't match</p>
               )}
             </div>
 
@@ -167,7 +167,7 @@ const ResetPassword: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/5 disabled:cursor-not-allowed text-white font-semibold py-3 px-4 rounded-lg transition-all duration-200"
+              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/5 disabled:cursor-not-allowed text-onaccent font-semibold py-3 px-4 rounded-lg transition-all duration-200"
             >
               {loading ? 'Resetting...' : 'Reset Password'}
             </button>
@@ -175,7 +175,7 @@ const ResetPassword: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-8 text-sm text-white/40">
+        <div className="text-center mt-8 text-sm text-white/60">
           <p>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></p>
         </div>
       </div>
