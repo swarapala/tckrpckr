@@ -48,7 +48,7 @@ const Settings: React.FC = () => {
     <div className="max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-white/75 mt-1">Adjust how tckrpckr looks on this device.</p>
+        <p className="text-white/75 mt-1">Adjust how strikewise looks on this device.</p>
       </div>
 
       {/* Display */}
@@ -119,13 +119,13 @@ const Settings: React.FC = () => {
           </li>
         </ul>
         <p className="text-white/75 mt-4">
-          tckrpckr is for education and research. It is not financial advice.
+          strikewise is for education and research. It is not financial advice.
         </p>
       </section>
 
       {/* About */}
       <section className="bg-black rounded-xl p-6 border border-white/10">
-        <h2 className="section-label mb-3">About tckrpckr</h2>
+        <h2 className="section-label mb-3">About strikewise</h2>
         <div className="divide-y divide-white/10">
           <div className="flex justify-between py-2.5">
             <span className="text-white/75">Version</span>

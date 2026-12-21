@@ -242,7 +242,7 @@ const Dashboard: React.FC = () => {
         <footer className="border-t border-white/10 bg-chrome px-6 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-white/75">
             <div className="flex items-center gap-4">
-              <span>© 2026 tckrpckr</span>
+              <span>© 2026 strikewise</span>
               <span className="text-white/60">·</span>
               <span className="font-mono">v{APP_VERSION} beta</span>
               <span className="text-white/60">·</span>
