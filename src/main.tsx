@@ -4,6 +4,9 @@ import App from './App.tsx'
 import './App.css'
 import { AuthProvider } from './contexts/AuthContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { applyTextSize } from './lib/preferences'
+
+applyTextSize()
 
 const queryClient = new QueryClient()
 

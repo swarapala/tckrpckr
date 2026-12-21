@@ -2,14 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Color tokens (space-separated RGB so Tailwind opacity modifiers work).
+   Dark (near-black) is the default; data-theme="light" switches to the white version. */
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
+  --c-fg: 229 231 235;
+  --c-surface: 17 19 22;
+  --c-page: 9 10 12;
+  --c-chrome: 13 15 17;
+  --c-gain: 52 168 116;
+  --c-gain-soft: 110 190 150;
+  --c-loss: 224 82 82;
+  --c-loss-soft: 235 130 130;
+  --c-warn: 212 160 70;
+  --c-brand: 72 184 136;
+  --c-accent: 26 122 85;
+  --c-accent-hover: 21 100 70;
+  --c-accent-line: 38 140 98;
+
+  font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-variant-numeric: tabular-nums; /* numbers line up in columns */
+  line-height: 1.55;
   font-weight: 400;
 
   color-scheme: dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #010805;
+  color: rgb(var(--c-fg));
+  background-color: rgb(var(--c-page));
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -17,34 +34,105 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+:root[data-theme="light"] {
+  --c-fg: 31 41 55;
+  --c-surface: 255 255 255;
+  --c-page: 246 247 249;
+  --c-chrome: 255 255 255;
+  --c-gain: 15 110 70;
+  --c-gain-soft: 22 130 84;
+  --c-loss: 180 35 24;
+  --c-loss-soft: 200 60 50;
+  --c-warn: 161 98 7;
+  --c-brand: 15 81 50;
+  --c-accent: 15 81 50;
+  --c-accent-hover: 11 62 38;
+  --c-accent-line: 22 110 70;
+
+  color-scheme: light;
+}
+
 body {
   margin: 0;
   display: flex;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #010805;
+  background-color: rgb(var(--c-page));
 }
 
-/* Remove all blue focus rings */
+/* Visible keyboard focus (important for accessibility); no ring on mouse clicks */
 *:focus {
-  outline: none !important;
+  outline: none;
 }
 
-input:focus, 
-textarea:focus, 
+*:focus-visible {
+  outline: 2px solid rgb(var(--c-accent-line));
+  outline-offset: 2px;
+}
+
+input:focus,
+textarea:focus,
 select:focus {
-  border-color: rgb(16 185 129) !important; /* emerald-500 */
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.1) !important;
+  border-color: rgb(var(--c-accent-line)) !important;
+  box-shadow: 0 0 0 2px rgb(var(--c-accent-line) / 0.15) !important;
 }
 
-button:focus {
-  outline: none !important;
-}
-
-/* Change all spinners from blue to white */
+/* Spinners use the main text color */
 .animate-spin {
   border-color: transparent !important;
-  border-top-color: white !important;
+  border-top-color: rgb(var(--c-fg)) !important;
+}
+
+/* Small uppercase section label, as used in trading terminals */
+.section-label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(var(--c-fg) / 0.6);
+}
+
+/* Faint engineering grid behind the main content */
+.grid-backdrop {
+  background-image:
+    linear-gradient(rgb(var(--c-fg) / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--c-fg) / 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Pulsing "live" indicator */
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(var(--c-gain) / 0.5); }
+  70% { box-shadow: 0 0 0 6px rgb(var(--c-gain) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--c-gain) / 0); }
+}
+.live-dot { animation: live-pulse 2s infinite; }
+
+/* Scrolling ticker tape; the list is rendered twice so it loops seamlessly */
+@keyframes tape-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.tape-track { animation: tape-scroll 60s linear infinite; }
+.tape:hover .tape-track { animation-play-state: paused; }
+
+/* Panel corner ticks, a subtle instrument-panel detail */
+.panel-ticks { position: relative; }
+.panel-ticks::before,
+.panel-ticks::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-color: rgb(var(--c-accent-line));
+  pointer-events: none;
+}
+.panel-ticks::before { top: -1px; left: -1px; border-top: 1px solid; border-left: 1px solid; }
+.panel-ticks::after { bottom: -1px; right: -1px; border-bottom: 1px solid; border-right: 1px solid; }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot, .tape-track { animation: none; }
 }
 
 #root {
