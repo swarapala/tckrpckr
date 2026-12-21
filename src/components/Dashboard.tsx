@@ -99,8 +99,8 @@ const Dashboard: React.FC = () => {
 >
         <div className="p-6 border-b border-white/10">
           <h1 className="text-2xl font-bold">
-            <span className="text-green-400">tckr</span>
-            <span className="text-red-400">pckr</span>
+            <span className="text-green-400">strike</span>
+            <span className="text-red-400">wise</span>
           </h1>
           <p className="text-xs text-white/60 mt-1">AI-Powered Stock Analysis</p>
         </div>
@@ -207,7 +207,7 @@ const Dashboard: React.FC = () => {
         <footer className="border-t border-white/10 bg-black px-6 py-4">
           <div className="flex items-center justify-between text-sm text-white/60">
             <div className="flex items-center gap-4">
-              <span>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></span>              
+              <span>© 2026 <span className="text-green-400">strike</span><span className="text-red-400">wise</span></span>              
               <span className="text-white/40">•</span>
               <span>v1.0.0 Beta</span>
               <span className="text-white/40">•</span>

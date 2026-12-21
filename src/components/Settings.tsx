@@ -98,7 +98,7 @@ const Settings: React.FC = () => {
 
       {/* About */}
       <div className="bg-black rounded-xl p-6 border border-white/10">
-        <h2 className="text-xl font-semibold mb-4">About tckrpckr</h2>        <div className="space-y-3 text-sm">
+        <h2 className="text-xl font-semibold mb-4">About strikewise</h2>        <div className="space-y-3 text-sm">
           <div className="flex justify-between p-3 bg-white/5 rounded-lg">
             <span className="text-white/60">Version</span>
             <span className="font-medium">1.0.0 Beta</span>

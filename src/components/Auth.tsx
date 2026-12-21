@@ -79,8 +79,8 @@ const Auth: React.FC = () => {
         {/* Logo and Title */}
         <div className="text-center mb-8">
           <h1 className="text-5xl font-bold mb-3">
-            <span className="text-green-400">tckr</span>
-            <span className="text-red-400">pckr</span>
+            <span className="text-green-400">strike</span>
+            <span className="text-red-400">wise</span>
           </h1>
           <p className="text-white/70 text-lg">AI-Powered Stock Analysis</p>
         </div>
@@ -254,7 +254,7 @@ const Auth: React.FC = () => {
 
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-white/40">
-          <p>© 2026 <span className="text-green-400">tckr</span><span className="text-red-400">pckr</span></p>
+          <p>© 2026 <span className="text-green-400">strike</span><span className="text-red-400">wise</span></p>
         </div>
       </div>
 
