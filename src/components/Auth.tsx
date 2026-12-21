@@ -58,7 +58,7 @@ const Auth: React.FC = () => {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-        redirectTo: 'https://tckrpckr.vercel.app/reset-password',
+        redirectTo: 'https://strikewiz.com/reset-password',
       });
 
       if (error) {
@@ -238,7 +238,7 @@ const Auth: React.FC = () => {
 
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-white/60">
-          <p>© 2026 strikewise · Market data from Alpaca · Not financial advice</p>
+          <p>© 2026 strikewiz · Market data from Alpaca · Not financial advice</p>
         </div>
       </div>
 

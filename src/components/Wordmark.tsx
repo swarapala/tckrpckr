@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** The strikewise name with its square "s" mark. */
+/** The strikewiz name with its square "s" mark. */
 const Wordmark: React.FC<{ size?: 'sm' | 'lg' }> = ({ size = 'sm' }) => {
   const box = size === 'lg' ? 'w-9 h-9 text-xl' : 'w-7 h-7 text-base';
   const text = size === 'lg' ? 'text-3xl' : 'text-xl';
@@ -12,7 +12,7 @@ const Wordmark: React.FC<{ size?: 'sm' | 'lg' }> = ({ size = 'sm' }) => {
       >
         s
       </span>
-      <span className={`${text} font-semibold tracking-tight text-white`}>strikewise</span>
+      <span className={`${text} font-semibold tracking-tight text-white`}>strikewiz</span>
     </span>
   );
 };
