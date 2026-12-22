@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, TrendingUp, TrendingDown, Trash2, Edit2, X } from 'lucide-react';
+import { Plus, Trash2, Edit2, X } from 'lucide-react';
 import { fetchStockQuote, fetchQuotes, ApiError } from '../services/api';
 import {
   getDefaultPortfolio,
@@ -164,7 +164,7 @@ const Portfolio: React.FC = () => {
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold">Portfolio</h2>
+          <h2 className="text-[1.9rem] leading-tight">Portfolio</h2>
           <p className="text-white/75 mt-1">Your positions, valued at the latest trade price.</p>
         </div>
         <button
@@ -191,15 +191,15 @@ const Portfolio: React.FC = () => {
       <div className="bg-black rounded-xl border border-white/10 grid grid-cols-1 md:grid-cols-3">
         <div className="px-6 py-5 border-b md:border-b-0 md:border-r border-white/10">
           <div className="section-label mb-1">Total value</div>
-          <div className="text-2xl font-medium">${fmt(totalValue)}</div>
+          <div className="figure text-2xl">${fmt(totalValue)}</div>
         </div>
         <div className="px-6 py-5 border-b md:border-b-0 md:border-r border-white/10">
           <div className="section-label mb-1">Total cost</div>
-          <div className="text-2xl font-medium">${fmt(totalCost)}</div>
+          <div className="figure text-2xl">${fmt(totalCost)}</div>
         </div>
         <div className="px-6 py-5">
           <div className="section-label mb-1">Total gain / loss</div>
-          <div className={`text-2xl font-medium ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+          <div className={`figure text-2xl ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
             {totalGainLoss >= 0 ? '+' : '−'}${fmt(Math.abs(totalGainLoss))}
             <span className="text-base ml-2">({totalGainLossPercent >= 0 ? '+' : ''}{totalGainLossPercent.toFixed(2)}%)</span>
           </div>
@@ -210,10 +210,10 @@ const Portfolio: React.FC = () => {
       <div className="bg-black rounded-xl border border-white/10">
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="section-label">Positions</h3>
-          <span className="text-sm text-white/50">{positions.length} held</span>
+          <span className="text-sm text-white/70">{positions.length} held</span>
         </div>
         {positions.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="section-label text-right border-b border-white/10">
@@ -227,7 +227,7 @@ const Portfolio: React.FC = () => {
                   <th className="px-6 py-3 font-medium"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="">
+              <tbody>
                 {positions.map((position) => {
                   const currentPrice = position.currentPrice;
                   const value = currentPrice != null ? currentPrice * position.shares : null;
@@ -243,7 +243,7 @@ const Portfolio: React.FC = () => {
                       <td className="px-3 py-3">{position.avgCost.toFixed(2)}</td>
                       <td className="px-3 py-3">{currentPrice != null ? currentPrice.toFixed(2) : '—'}</td>
                       <td className="px-3 py-3">{value != null ? fmt(value) : '—'}</td>
-                      <td className={`px-3 py-3 whitespace-nowrap ${gainLoss == null ? 'text-white/60' : gainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      <td className={`px-3 py-3 whitespace-nowrap ${gainLoss == null ? 'text-white/70' : gainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                         {gainLoss != null
                           ? `${gainLoss >= 0 ? '+' : '−'}${fmt(Math.abs(gainLoss))} (${gainLossPercent >= 0 ? '+' : ''}${gainLossPercent.toFixed(2)}%)`
                           : '—'}
@@ -257,7 +257,7 @@ const Portfolio: React.FC = () => {
                             <span className="text-sm text-white/70">{weight.toFixed(1)}%</span>
                           </div>
                         ) : (
-                          <span className="text-white/60">—</span>
+                          <span className="text-white/70">—</span>
                         )}
                       </td>
                       <td className="px-6 py-3">
@@ -303,10 +303,10 @@ const Portfolio: React.FC = () => {
 
       {/* Add/Edit Modal */}
       {(showAddModal || editingPosition) && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
           <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold">{editingPosition ? `Edit ${ticker}` : 'Add position'}</h3>
+              <h3 className="text-xl">{editingPosition ? `Edit ${ticker}` : 'Add position'}</h3>
               <button
                 onClick={() => {
                   setShowAddModal(false);
@@ -374,7 +374,7 @@ const Portfolio: React.FC = () => {
                 <button
                   onClick={editingPosition ? handleEditPosition : handleAddPosition}
                   disabled={!ticker || !shares || !avgCost}
-                  className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:bg-white/10 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
+                  className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
                 >
                   {editingPosition ? 'Save changes' : 'Add position'}
                 </button>

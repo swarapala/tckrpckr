@@ -53,7 +53,7 @@ const MarketOverview: React.FC = () => {
     <div className="space-y-6">
       {/* Major Indices */}
       <div>
-        <h2 className="text-2xl font-bold mb-4 flex items-center gap-3">
+        <h2 className="text-[1.9rem] leading-tight mb-4 flex items-center gap-3">
           Major indexes
           {loading && <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-emerald-600"></div>}
         </h2>
@@ -68,7 +68,7 @@ const MarketOverview: React.FC = () => {
               <div className="px-5 pt-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-sm text-white/75">{index.name}</div>
-                  <span className="text-xs text-white/60">{index.symbol}</span>
+                  <span className="text-xs text-white/70">{index.symbol}</span>
                 </div>
                 <div className="figure text-3xl">{index.price!.toFixed(2)}</div>
                 <div className={`text-sm mt-1 ${index.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
@@ -105,7 +105,7 @@ const MarketOverview: React.FC = () => {
                 <div>
                   <div className="font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right flex items-baseline gap-4 ">
+                <div className="text-right flex items-baseline gap-4">
                   <div>{stock.price.toFixed(2)}</div>
                   <div className="text-green-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
                     +{stock.change.toFixed(2)} (+{stock.changePercent.toFixed(2)}%)
@@ -134,7 +134,7 @@ const MarketOverview: React.FC = () => {
                 <div>
                   <div className="font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right flex items-baseline gap-4 ">
+                <div className="text-right flex items-baseline gap-4">
                   <div>{stock.price.toFixed(2)}</div>
                   <div className="text-red-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
                     {stock.change.toFixed(2)} ({stock.changePercent.toFixed(2)}%)
@@ -157,7 +157,7 @@ const MarketOverview: React.FC = () => {
           {sectorPerformance.map((sector) => (
             <div key={sector.symbol}>
               <div className="flex items-center justify-between mb-2">
-                <span className="font-medium">{sector.name} <span className="text-sm text-white/50 ml-1">{sector.symbol}</span></span>
+                <span className="font-medium">{sector.name} <span className="text-sm text-white/70 ml-1">{sector.symbol}</span></span>
                 <span
                   className={`text-sm ${
                     sector.changePercent >= 0 ? 'text-green-400' : 'text-red-400'

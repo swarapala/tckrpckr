@@ -42,7 +42,9 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
   const isIntraday =
     !!data && data.length > 1 &&
     new Date(data[data.length - 1].date).getTime() - new Date(data[0].date).getTime() < 7 * 24 * 60 * 60 * 1000;
-  const minClose = data && data.length ? Math.min(...data.map((d) => d.close)) : 0;
+  const closes = data && data.length ? data.map((d) => d.close) : [0];
+  // Show cents when prices are small or the range is narrow, so axis labels never repeat
+  const showCents = Math.min(...closes) < 20 || Math.max(...closes) - Math.min(...closes) < 8;
 
   const chartData = useMemo(() => {
     if (!data || data.length === 0) return [];
@@ -97,8 +99,8 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
     const data = payload[0].payload;
     return (
-      <div className="bg-black border border-white/15 rounded-lg px-4 py-3 ">
-        <p className="text-sm text-white/60 mb-2">{data.displayDate}</p>
+      <div className="bg-black border border-white/15 rounded-lg px-4 py-3">
+        <p className="text-sm text-white/70 mb-2">{data.displayDate}</p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between gap-4">
             <span className="text-white/75">Close:</span>
@@ -186,7 +188,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             style={axisStyle}
             tickLine={false}
             domain={['auto', 'auto']}
-            tickFormatter={(value) => `$${value.toFixed(minClose < 20 ? 2 : 0)}`}
+            tickFormatter={(value) => `$${value.toFixed(showCents ? 2 : 0)}`}
           />
           <Tooltip content={<CustomTooltip />} cursor={{ stroke: colors.axis, strokeDasharray: '3 3' }} />
           <Legend wrapperStyle={axisStyle} iconType="plainline" />

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, Filter, Download, TrendingUp, TrendingDown, Eye, RefreshCw } from 'lucide-react';
+import { Search, Download, Eye, RefreshCw } from 'lucide-react';
 import { fetchQuotes, ApiError } from '../services/api';
 
 interface Stock {
@@ -207,7 +207,7 @@ if (!loading && stocks.length === 0) {
   return (
     <div className="flex items-center justify-center h-full">
       <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md text-center">
-        <h2 className="text-2xl font-bold mb-2">Stocks couldn't be loaded</h2>
+        <h2 className="text-[1.9rem] leading-tight mb-2">Stocks couldn't be loaded</h2>
         <p className="text-white/75 mb-6">
           {loadError || "We couldn't load stock data. Please try again."}
         </p>
@@ -227,12 +227,12 @@ if (!loading && stocks.length === 0) {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold">Screener</h2>
+          <h2 className="text-[1.9rem] leading-tight">Screener</h2>
           <p className="text-white/75 mt-1">
             <span className="text-white">{filteredAndSortedStocks.length}</span> large US companies · select a column heading to sort
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={loadStocks}
             className="flex items-center gap-2 border border-white/15 hover:bg-white/5 px-4 py-2 rounded-lg transition-colors"
@@ -271,7 +271,7 @@ if (!loading && stocks.length === 0) {
               }, {} as Record<string, typeof allColumns>)
             ).map(([category, cols]) => (
               <div key={category}>
-                <div className="text-sm font-medium text-white/60 mb-2">{category}</div>
+                <div className="text-sm font-medium text-white/70 mb-2">{category}</div>
                 <div className="space-y-2">
                   {cols.map(col => (
                     <label key={col.key} className="flex items-center gap-2 cursor-pointer">
@@ -348,13 +348,13 @@ if (!loading && stocks.length === 0) {
                       className={`section-label px-4 py-3 cursor-pointer hover:bg-white/5 transition-colors whitespace-nowrap ${column === 'ticker' ? 'text-left' : 'text-right'} ${sortColumn === column ? '!text-emerald-400' : ''}`}
                     >
                       {colDef?.label}
-                      <span className="ml-1 inline-block w-3">{sortColumn === column ? (sortDirection === 'asc' ? '▲' : '▼') : ''}</span>
+                      {sortColumn === column && <span className="ml-1 text-xs">{sortDirection === 'asc' ? '▲' : '▼'}</span>}
                     </th>
                   );
                 })}
               </tr>
             </thead>
-            <tbody className="">
+            <tbody>
               {filteredAndSortedStocks.map((stock, idx) => (
                 <tr
                   key={stock.ticker}

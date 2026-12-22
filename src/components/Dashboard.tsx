@@ -29,7 +29,7 @@ const Dashboard: React.FC = () => {
   const { signOut, user } = useAuth();
   const theme = useResolvedTheme();
 
-  // Apply the chosen theme while signed in (sign-in pages keep the dark look)
+  // Apply the chosen theme while signed in (sign-in pages always use the default look)
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     return () => {
@@ -93,8 +93,11 @@ const Dashboard: React.FC = () => {
   return (
 <div className="flex h-screen bg-page">      <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 bg-chrome border border-white/15 p-3 rounded-lg shadow-lg"
-        aria-label="Open menu"
+        className={`lg:hidden fixed top-3 z-50 border border-white/15 p-2.5 rounded-lg ${
+          sidebarOpen ? 'panel-green left-[12rem]' : 'bg-chrome left-4'
+        }`}
+        aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
+        aria-expanded={sidebarOpen}
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -104,7 +107,7 @@ const Dashboard: React.FC = () => {
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div 
-          className="lg:hidden fixed inset-0 bg-black/50 z-30"
+          className="lg:hidden fixed inset-0 bg-scrim/60 z-30"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -113,7 +116,7 @@ const Dashboard: React.FC = () => {
       <aside
         style={{ '--sidebar-w': `${sidebar.width}px` } as React.CSSProperties}
         className={`
-          fixed lg:relative inset-y-0 left-0 z-40 bg-chrome
+          fixed lg:relative inset-y-0 left-0 z-40 panel-green
           w-64 lg:w-[var(--sidebar-w)] shrink-0 border-r border-white/10 flex flex-col
           transform ease-in-out duration-300
           ${sidebar.dragging ? 'transition-none' : 'transition-[transform,width]'}
@@ -124,7 +127,7 @@ const Dashboard: React.FC = () => {
           <h1>
             <Wordmark collapsed={sidebar.collapsed} />
           </h1>
-          <p className={`text-sm text-white/60 mt-2 ${hideWhenCollapsed}`}>Stock research</p>
+          <p className={`text-sm text-white/70 mt-2 ${hideWhenCollapsed}`}>Stock research</p>
         </div>
 
         <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
@@ -182,7 +185,7 @@ const Dashboard: React.FC = () => {
             onClick={sidebar.toggleCollapsed}
             aria-label={sidebar.collapsed ? 'Expand menu' : 'Collapse menu'}
             title={sidebar.collapsed ? 'Expand menu' : undefined}
-            className={`hidden lg:flex w-full items-center gap-3 py-2.5 mt-1 border-l-2 border-transparent text-white/60 hover:bg-white/5 hover:text-white transition-colors ${
+            className={`hidden lg:flex w-full items-center gap-3 py-2.5 mt-1 border-l-2 border-transparent text-white/70 hover:bg-white/5 hover:text-white transition-colors ${
               sidebar.collapsed ? 'justify-center px-0' : 'px-3'
             }`}
           >
@@ -220,14 +223,14 @@ const Dashboard: React.FC = () => {
       {/* Main Content */}
       <main className="flex-1 overflow-hidden flex flex-col">
         {/* Top Bar */}
-<header className="min-h-16 py-2 gap-4 border-b border-white/10 flex items-center justify-between px-6 bg-chrome">
-          <div className="relative flex items-center gap-4 flex-1 min-w-[14rem] max-w-2xl">
-            <Search className="text-white/60" size={18} strokeWidth={1.75} />
+<header className="min-h-16 py-2 gap-4 border-b border-white/10 flex items-center justify-between pl-[5.5rem] pr-4 lg:px-6 bg-chrome">
+          <div className="relative flex items-center gap-4 flex-1 min-w-0 max-w-2xl">
+            <Search className="hidden sm:block shrink-0 text-white/70" size={18} strokeWidth={1.75} />
             <input
               type="text"
               placeholder="Look up a ticker, like AAPL, and press Enter"
               aria-label="Look up a stock by ticker"
-              className="flex-1 bg-white/5 border border-white/15 rounded-lg pl-4 pr-10 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+              className="flex-1 min-w-0 bg-white/5 border border-white/15 rounded-lg pl-4 pr-10 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
               onKeyPress={(e) => {
   if (e.key === 'Enter') {
     const value = e.currentTarget.value.toUpperCase().trim();
@@ -253,7 +256,7 @@ const Dashboard: React.FC = () => {
   </div>
   <button
     onClick={signOut}
-    className="ml-2 px-3 py-1.5 text-sm whitespace-nowrap border border-white/15 hover:bg-white/5 text-white/80 rounded-lg transition-colors"
+    className="lg:ml-2 px-3 py-1.5 text-sm whitespace-nowrap border border-white/15 hover:bg-white/5 text-white/80 rounded-lg transition-colors"
   >
     Sign out
   </button>
@@ -290,15 +293,15 @@ const Dashboard: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-white/75">
             <div className="flex items-center gap-4">
               <span>© 2026 strikewiz</span>
-              <span className="text-white/60">·</span>
-              <span className="">v{APP_VERSION} beta</span>
-              <span className="text-white/60">·</span>
-              <span className="text-white/60 text-sm hidden md:inline">Press / to search, 1–7 to switch pages</span>
+              <span className="text-white/70">·</span>
+              <span>v{APP_VERSION} beta</span>
+              <span className="text-white/70 hidden md:inline">·</span>
+              <span className="text-white/70 text-sm hidden md:inline">Press / to search, 1–7 to switch pages</span>
             </div>
             <div className="flex items-center gap-4">
-              <a href="#" className="hover:text-white/90 transition-colors">Terms</a>
-              <a href="#" className="hover:text-white/90 transition-colors">Privacy</a>
-              <a href="https://github.com/swarapala/tckrpckr" target="_blank" rel="noopener noreferrer" className="hover:text-white/90 transition-colors">GitHub</a>
+              <a href="#" className="hover:text-white transition-colors">Terms</a>
+              <a href="#" className="hover:text-white transition-colors">Privacy</a>
+              <a href="https://github.com/swarapala/tckrpckr" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub</a>
             </div>
           </div>
         </footer>

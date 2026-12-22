@@ -30,6 +30,7 @@ export default {
         black: themed('surface'),     // card / panel background
         page: themed('page'),         // app background
         chrome: themed('chrome'),     // sidebar and header background
+        scrim: '#0a1410',             // dims the page behind dialogs
         onaccent: '#ffffff',          // text on filled green/red buttons, always white
         green: { 300: themed('gain-soft'), 400: themed('gain') },
         red: { 300: themed('loss-soft'), 400: themed('loss') },

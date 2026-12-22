@@ -41,13 +41,13 @@ const MarketStatus: React.FC = () => {
           <span className={clock.isOpen ? 'text-white' : 'text-white/70'}>
             {clock.isOpen ? 'Market open' : 'Market closed'}
           </span>
-          <span className="text-white/50 hidden 2xl:inline">
+          <span className="text-white/70 hidden 2xl:inline">
             {clock.isOpen ? `closes ${etShort(clock.nextClose)}` : `opens ${etShort(clock.nextOpen)}`}
           </span>
         </div>
       )}
       <div className="text-white/70 tabular-nums" aria-label="Time in New York">
-        {etTime(now)} <span className="text-white/50">ET</span>
+        {etTime(now)} <span className="text-white/70">ET</span>
       </div>
     </div>
   );

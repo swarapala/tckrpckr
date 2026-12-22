@@ -66,7 +66,7 @@ const News: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold">Market news</h2>
+        <h2 className="text-[1.9rem] leading-tight">Market news</h2>
         <p className="text-white/75 mt-1">Headlines from major financial outlets, via Finnhub.</p>
       </div>
 
@@ -121,12 +121,12 @@ const News: React.FC = () => {
                     <h3 className="font-semibold text-lg group-hover:text-emerald-400 transition-colors line-clamp-2">
                       {article.title}
                     </h3>
-                    <ExternalLink size={16} className="text-white/60 flex-shrink-0 mt-1" />
+                    <ExternalLink size={16} className="text-white/70 flex-shrink-0 mt-1" />
                   </div>
                   
                   <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>
                   
-                  <div className="flex items-center gap-3 text-xs uppercase text-white/50">
+                  <div className="flex items-center gap-3 text-xs text-white/70">
                     <span className="text-emerald-400">{article.source}</span>
                     <span>·</span>
                     <span>{getTimeAgo(article.publishedAt)}</span>

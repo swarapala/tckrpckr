@@ -47,7 +47,7 @@ const Settings: React.FC = () => {
   return (
     <div className="max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
+        <h1 className="text-[1.9rem] leading-tight">Settings</h1>
         <p className="text-white/75 mt-1">Adjust how strikewiz looks on this device.</p>
       </div>
 
@@ -95,7 +95,7 @@ const Settings: React.FC = () => {
         <h2 className="section-label mb-3">Account</h2>
         <div className="flex justify-between gap-4 py-2">
           <span className="text-white/75">Email</span>
-          <span className="">{user?.email}</span>
+          <span>{user?.email}</span>
         </div>
       </section>
 
@@ -112,7 +112,7 @@ const Settings: React.FC = () => {
             <div className="text-white/75">Headlines from major financial news outlets.</div>
           </li>
           <li className="py-3">
-            <div className="font-medium">AI assistant: Claude by Anthropic</div>
+            <div className="font-medium">Research assistant: Claude by Anthropic</div>
             <div className="text-white/75">
               Searches the web and explains what it finds. It can make mistakes, so check important facts.
             </div>
@@ -129,7 +129,7 @@ const Settings: React.FC = () => {
         <div className="divide-y divide-white/10">
           <div className="flex justify-between py-2.5">
             <span className="text-white/75">Version</span>
-            <span className="">{APP_VERSION} beta</span>
+            <span>{APP_VERSION} beta</span>
           </div>
           <div className="flex justify-between py-2.5">
             <span className="text-white/75">Developer</span>
