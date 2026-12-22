@@ -121,8 +121,8 @@ const Dashboard: React.FC = () => {
         `}
       >
         <div className={`py-5 border-b border-white/10 overflow-hidden ${sidebar.collapsed ? 'px-5 lg:px-0 lg:flex lg:justify-center' : 'px-5'}`}>
-          <h1 className={sidebar.collapsed ? 'lg:[&>span>span:last-child]:hidden' : ''}>
-            <Wordmark />
+          <h1>
+            <Wordmark collapsed={sidebar.collapsed} />
           </h1>
           <p className={`text-sm text-white/60 mt-2 ${hideWhenCollapsed}`}>Stock research</p>
         </div>
@@ -144,13 +144,13 @@ const Dashboard: React.FC = () => {
                   sidebar.collapsed ? 'lg:justify-center lg:px-0' : ''
                 } ${
                   currentView === item.id
-                    ? 'border-emerald-600 bg-white/5 text-white'
+                    ? 'nav-current text-white font-medium'
                     : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                {/* Icons only stand in for the names when the sidebar is collapsed */}
+                <Icon size={20} strokeWidth={1.5} className={`shrink-0 hidden ${sidebar.collapsed ? 'lg:block' : ''}`} />
                 <span className={`flex-1 text-left truncate ${hideWhenCollapsed}`}>{item.label}</span>
-                <kbd className={`font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5 ${hideWhenCollapsed}`}>{item.key}</kbd>
               </button>
             );
           })}
@@ -169,13 +169,12 @@ const Dashboard: React.FC = () => {
               sidebar.collapsed ? 'lg:justify-center lg:px-0' : ''
             } ${
               currentView === 'settings'
-                ? 'border-emerald-600 bg-white/5 text-white'
+                ? 'nav-current text-white font-medium'
                 : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <SettingsIcon size={18} strokeWidth={1.75} className="shrink-0" />
+            <SettingsIcon size={20} strokeWidth={1.5} className={`shrink-0 hidden ${sidebar.collapsed ? 'lg:block' : ''}`} />
             <span className={`flex-1 text-left truncate ${hideWhenCollapsed}`}>Settings</span>
-            <kbd className={`font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5 ${hideWhenCollapsed}`}>S</kbd>
           </button>
 
           {/* Collapse / expand (large screens only) */}
@@ -190,7 +189,7 @@ const Dashboard: React.FC = () => {
             {sidebar.collapsed ? (
               <PanelLeftOpen size={18} strokeWidth={1.75} className="shrink-0" />
             ) : (
-              <PanelLeftClose size={18} strokeWidth={1.75} className="shrink-0" />
+              <PanelLeftClose size={18} strokeWidth={1.5} className="shrink-0 order-last" />
             )}
             <span className={`flex-1 text-left text-sm truncate ${hideWhenCollapsed}`}>Collapse menu</span>
           </button>
@@ -244,14 +243,10 @@ const Dashboard: React.FC = () => {
   }
 }}
             />
-            <kbd aria-hidden="true" className="hidden sm:block absolute right-3 font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5 pointer-events-none">/</kbd>
           </div>
           <MarketStatus />
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-3">
-  <div aria-hidden="true" className="w-8 h-8 rounded-full bg-white/10 text-white/80 text-sm font-medium flex items-center justify-center">
-    {(user?.user_metadata?.full_name || user?.email || 'U').trim().charAt(0).toUpperCase()}
-  </div>
   <div className="text-sm hidden xl:block">
     <div className="font-medium">{user?.user_metadata?.full_name || 'User'}</div>
     <div className="text-sm text-white/75">{user?.email}</div>
@@ -274,7 +269,7 @@ const Dashboard: React.FC = () => {
         />
 
         {/* Content Area */}
-        <div className="flex-1 overflow-auto p-6 grid-backdrop">
+        <div className="flex-1 overflow-auto p-6">
           {currentView === 'market' && <MarketOverview />}
           {currentView === 'analysis' && (
             <StockAnalysis 
@@ -296,7 +291,7 @@ const Dashboard: React.FC = () => {
             <div className="flex items-center gap-4">
               <span>© 2026 strikewiz</span>
               <span className="text-white/60">·</span>
-              <span className="font-mono">v{APP_VERSION} beta</span>
+              <span className="">v{APP_VERSION} beta</span>
               <span className="text-white/60">·</span>
               <span className="text-white/60 text-sm hidden md:inline">Press / to search, 1–7 to switch pages</span>
             </div>

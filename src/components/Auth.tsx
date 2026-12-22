@@ -75,10 +75,10 @@ const Auth: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
+    <div className="min-h-screen bg-page flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo and Title */}
-        <div className="text-center mb-8">
+        <div className="auth-head text-center mb-8">
           <h1 className="mb-3 flex justify-center">
             <Wordmark size="lg" />
           </h1>
@@ -86,7 +86,7 @@ const Auth: React.FC = () => {
         </div>
 
         {/* Login Card */}
-        <div className="panel-ticks bg-black rounded-xl p-8 border border-white/10">
+        <div className="auth-card bg-black rounded-xl p-8 border border-white/10">
           <div className="flex border border-white/15 rounded-lg overflow-hidden mb-6" role="group" aria-label="Sign in or create an account">
             <button
               onClick={() => {
@@ -237,7 +237,7 @@ const Auth: React.FC = () => {
         {/* Features */}
 
         {/* Footer */}
-        <div className="text-center mt-8 text-sm text-white/60">
+        <div className="auth-foot text-center mt-8 text-sm text-white/70">
           <p>© 2026 strikewiz · Market data from Alpaca · Not financial advice</p>
         </div>
       </div>
@@ -245,7 +245,7 @@ const Auth: React.FC = () => {
       {/* Forgot Password Modal */}
       {showForgotPassword && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="panel-ticks bg-black border border-white/15 rounded-xl p-8 max-w-md w-full">
+          <div className="bg-black border border-white/15 rounded-xl p-8 max-w-md w-full">
             <h3 className="text-2xl font-bold mb-4">Reset your password</h3>
             
             {!resetSent ? (

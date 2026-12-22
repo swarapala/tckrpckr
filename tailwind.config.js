@@ -12,17 +12,18 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Helvetica', 'Arial', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: 'var(--font-text)',
+        display: 'var(--font-display)',
       },
       fontWeight: {
         bold: '600', // Plex reads heavy at 700; 600 keeps headings firm but calm
       },
       // Tighter corners read as professional software rather than bubbly UI
       borderRadius: {
-        lg: '4px',
-        xl: '6px',
-        '2xl': '8px',
+        md: '2px',
+        lg: '2px',
+        xl: '2px',
+        '2xl': '2px',
       },
       colors: {
         white: themed('fg'),          // main text color, and tints of it

@@ -129,7 +129,7 @@ const ChatBot: React.FC = () => {
                           ol: ({children}) => <ol className="list-decimal ml-4 mb-3 space-y-1">{children}</ol>,
                           li: ({children}) => <li className="leading-relaxed">{children}</li>,
                           code: ({children}) => (
-                            <code className="bg-white/10 px-2 py-0.5 rounded text-white/70 text-sm font-mono">
+                            <code className="bg-white/10 px-2 py-0.5 rounded text-white/70 text-sm ">
                               {children}
                             </code>
                           ),
@@ -155,7 +155,7 @@ const ChatBot: React.FC = () => {
                     <p className="leading-relaxed whitespace-pre-wrap">{message.content}</p>
                   )}
                 </div>
-                <div className="font-mono text-xs text-white/50 mt-2 flex items-center gap-2">
+                <div className="text-xs text-white/50 mt-2 flex items-center gap-2">
                   <span>{message.timestamp.toLocaleTimeString('en-US', {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -181,7 +181,7 @@ const ChatBot: React.FC = () => {
                     className="w-2 h-2 bg-white rounded-full animate-bounce"
                     style={{ animationDelay: '0.4s' }}
                   ></div>
-                  <span className="ml-2 font-mono text-sm text-white/70">Researching…</span>
+                  <span className="ml-2 text-sm text-white/70">Researching…</span>
                 </div>
               </div>
             </div>

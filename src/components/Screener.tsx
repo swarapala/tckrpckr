@@ -196,7 +196,7 @@ const Screener: React.FC = () => {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="font-mono text-white/80">Loading stocks…</p>
+          <p className="text-white/80">Loading stocks…</p>
           <p className="text-white/75 mt-2">Fetching data for 100 large US companies</p>
         </div>
       </div>
@@ -206,7 +206,7 @@ const Screener: React.FC = () => {
 if (!loading && stocks.length === 0) {
   return (
     <div className="flex items-center justify-center h-full">
-      <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md text-center">
+      <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md text-center">
         <h2 className="text-2xl font-bold mb-2">Stocks couldn't be loaded</h2>
         <p className="text-white/75 mb-6">
           {loadError || "We couldn't load stock data. Please try again."}
@@ -229,7 +229,7 @@ if (!loading && stocks.length === 0) {
         <div>
           <h2 className="text-2xl font-bold">Screener</h2>
           <p className="text-white/75 mt-1">
-            <span className="font-mono text-white">{filteredAndSortedStocks.length}</span> large US companies · select a column heading to sort
+            <span className="text-white">{filteredAndSortedStocks.length}</span> large US companies · select a column heading to sort
           </p>
         </div>
         <div className="flex gap-2">
@@ -354,7 +354,7 @@ if (!loading && stocks.length === 0) {
                 })}
               </tr>
             </thead>
-            <tbody className="font-mono">
+            <tbody className="">
               {filteredAndSortedStocks.map((stock, idx) => (
                 <tr
                   key={stock.ticker}

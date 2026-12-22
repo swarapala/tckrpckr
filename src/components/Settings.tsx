@@ -31,7 +31,7 @@ function OptionButton({
       aria-pressed={selected}
       className={`text-left px-4 py-3 rounded-lg border transition-colors ${
         selected
-          ? 'panel-ticks border-emerald-600 bg-white/5'
+          ? 'border-emerald-600 bg-white/5'
           : 'border-white/15 hover:border-white/30'
       }`}
     >
@@ -95,7 +95,7 @@ const Settings: React.FC = () => {
         <h2 className="section-label mb-3">Account</h2>
         <div className="flex justify-between gap-4 py-2">
           <span className="text-white/75">Email</span>
-          <span className="font-mono">{user?.email}</span>
+          <span className="">{user?.email}</span>
         </div>
       </section>
 
@@ -129,7 +129,7 @@ const Settings: React.FC = () => {
         <div className="divide-y divide-white/10">
           <div className="flex justify-between py-2.5">
             <span className="text-white/75">Version</span>
-            <span className="font-mono">{APP_VERSION} beta</span>
+            <span className="">{APP_VERSION} beta</span>
           </div>
           <div className="flex justify-between py-2.5">
             <span className="text-white/75">Developer</span>

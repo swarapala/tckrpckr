@@ -59,25 +59,25 @@ const MarketOverview: React.FC = () => {
         </h2>
         {indicesQuery.error && <p className="text-white/75 mb-4">{errorText(indicesQuery.error)}</p>}
         <p className="text-white/75 mb-4">Tracked with the index funds shown (prices are per fund share).</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="index-row bg-black border border-white/10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
           {indices.map((index) => (
             <div
               key={index.symbol}
-              className="panel-ticks bg-black rounded-xl border border-white/10 hover:border-white/20 transition-colors overflow-hidden"
+              className="border-white/10 border-b lg:border-b-0 lg:border-r last:border-r-0 pb-4"
             >
               <div className="px-5 pt-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-sm text-white/75">{index.name}</div>
-                  <span className="font-mono text-xs text-white/60 tracking-wider">{index.symbol}</span>
+                  <span className="text-xs text-white/60">{index.symbol}</span>
                 </div>
-                <div className="font-mono text-2xl font-medium tracking-tight">{index.price!.toFixed(2)}</div>
-                <div className={`font-mono text-sm mt-1 ${index.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                  {index.change >= 0 ? '▲ +' : '▼ '}
+                <div className="figure text-3xl">{index.price!.toFixed(2)}</div>
+                <div className={`text-sm mt-1 ${index.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                  {index.change >= 0 ? '+' : ''}
                   {index.change.toFixed(2)} ({index.change >= 0 ? '+' : ''}
                   {index.changePercent.toFixed(2)}%)
                 </div>
               </div>
-              <div className="mt-3">
+              <div className="mt-3 px-5">
                 <Sparkline values={index.spark} up={index.change >= 0} height={44} />
               </div>
             </div>
@@ -103,9 +103,9 @@ const MarketOverview: React.FC = () => {
                 className="flex items-center justify-between py-2.5 border-b border-white/10 last:border-b-0"
               >
                 <div>
-                  <div className="font-mono font-medium">{stock.symbol}</div>
+                  <div className="font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right flex items-baseline gap-4 font-mono">
+                <div className="text-right flex items-baseline gap-4 ">
                   <div>{stock.price.toFixed(2)}</div>
                   <div className="text-green-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
                     +{stock.change.toFixed(2)} (+{stock.changePercent.toFixed(2)}%)
@@ -132,9 +132,9 @@ const MarketOverview: React.FC = () => {
                 className="flex items-center justify-between py-2.5 border-b border-white/10 last:border-b-0"
               >
                 <div>
-                  <div className="font-mono font-medium">{stock.symbol}</div>
+                  <div className="font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right flex items-baseline gap-4 font-mono">
+                <div className="text-right flex items-baseline gap-4 ">
                   <div>{stock.price.toFixed(2)}</div>
                   <div className="text-red-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
                     {stock.change.toFixed(2)} ({stock.changePercent.toFixed(2)}%)
@@ -157,9 +157,9 @@ const MarketOverview: React.FC = () => {
           {sectorPerformance.map((sector) => (
             <div key={sector.symbol}>
               <div className="flex items-center justify-between mb-2">
-                <span className="font-medium">{sector.name} <span className="font-mono text-sm text-white/50 ml-1">{sector.symbol}</span></span>
+                <span className="font-medium">{sector.name} <span className="text-sm text-white/50 ml-1">{sector.symbol}</span></span>
                 <span
-                  className={`font-mono text-sm ${
+                  className={`text-sm ${
                     sector.changePercent >= 0 ? 'text-green-400' : 'text-red-400'
                   }`}
                 >

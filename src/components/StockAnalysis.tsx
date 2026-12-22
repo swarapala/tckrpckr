@@ -44,9 +44,9 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
     const notFound = err.status === 404 || err.status === 400;
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md">
+        <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md">
           <div className="section-label mb-2">{notFound ? 'Not found' : 'Data unavailable'}</div>
-          <h2 className="text-2xl font-bold mb-2 font-mono">{ticker}</h2>
+          <h2 className="text-2xl font-bold mb-2 ">{ticker}</h2>
           <p className="text-white/75 mb-4">{err.message}</p>
           {notFound && (
             <ul className="text-white/75 space-y-1 border-t border-white/10 pt-4">
@@ -65,7 +65,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="font-mono text-white/70">Loading {ticker}…</p>
+          <p className="text-white/70">Loading {ticker}…</p>
         </div>
       </div>
     );
@@ -74,10 +74,10 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
   if (!quote || quote.price == null) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md">
+        <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md">
           <div className="section-label mb-2">No price available</div>
           <p className="text-white/75">
-            There's no recent trading data for <span className="font-mono text-white">{ticker}</span>.
+            There's no recent trading data for <span className="text-white">{ticker}</span>.
           </p>
         </div>
       </div>
@@ -92,13 +92,13 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
   return (
     <div className="space-y-6">
       {/* Stock header */}
-      <div className="panel-ticks bg-black rounded-xl border border-white/10">
+      <div className="bg-black rounded-xl border border-white/10">
         <div className="flex flex-wrap items-start justify-between gap-4 p-6">
           <div>
             <div className="flex items-center gap-3">
-              <h2 className="text-3xl font-mono font-medium tracking-tight">{ticker}</h2>
+              <h2 className="text-3xl font-medium">{ticker}</h2>
               {quote.exchange && (
-                <span className="font-mono text-xs tracking-wider text-white/60 border border-white/15 rounded px-2 py-0.5">
+                <span className="text-xs text-white/60 border border-white/15 rounded px-2 py-0.5">
                   {quote.exchange}
                 </span>
               )}
@@ -106,16 +106,16 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
             <p className="text-white/75 mt-1">{quote.name}</p>
           </div>
           <div className="text-right">
-            <div className="font-mono text-3xl font-medium tracking-tight">{quote.price.toFixed(2)}</div>
+            <div className="text-3xl font-medium">{quote.price.toFixed(2)}</div>
             {quote.change != null && changePercent != null && (
-              <div className={`font-mono mt-1 ${isPositive ? 'text-green-400' : 'text-red-400'}`}>
-                {isPositive ? '▲ +' : '▼ '}
+              <div className={`mt-1 ${isPositive ? 'text-green-400' : 'text-red-400'}`}>
+                {isPositive ? '+' : ''}
                 {quote.change.toFixed(2)} ({isPositive ? '+' : ''}
                 {changePercent}%) <span className="text-white/50">today</span>
               </div>
             )}
             {quote.asOf && (
-              <div className="font-mono text-sm text-white/50 mt-1">
+              <div className="text-sm text-white/50 mt-1">
                 Last trade{' '}
                 {new Date(quote.asOf).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
               </div>
@@ -128,7 +128,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
           {metrics.map((metric) => (
             <div key={metric.label} className="px-6 py-4 border-r border-b lg:border-b-0 border-white/10 last:border-r-0">
               <div className="section-label mb-1">{metric.label}</div>
-              <div className="font-mono text-lg">{metric.value}</div>
+              <div className="text-lg">{metric.value}</div>
             </div>
           ))}
         </div>
@@ -136,7 +136,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
         {/* 52-week range */}
         {rangePos != null && (
           <div className="px-6 py-4 border-t border-white/10">
-            <div className="flex items-center gap-4 font-mono text-sm">
+            <div className="flex items-center gap-4 text-sm">
               <span className="text-white/60 w-20">{lo!.toFixed(2)}</span>
               <div className="relative flex-1 h-1.5 bg-white/10">
                 <div className="absolute inset-y-0 left-0 bg-emerald-600/40" style={{ width: `${rangePos * 100}%` }} />
@@ -157,7 +157,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
       <div className="bg-black rounded-xl border border-white/10">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-white/10">
           <h3 className="section-label">Price chart</h3>
-          <div className="flex border border-white/15 rounded-lg overflow-hidden font-mono text-sm" role="group" aria-label="Time range">
+          <div className="flex border border-white/15 rounded-lg overflow-hidden text-sm" role="group" aria-label="Time range">
             {timeRanges.map((range) => (
               <button
                 key={range}

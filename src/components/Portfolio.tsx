@@ -151,7 +151,7 @@ const Portfolio: React.FC = () => {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="font-mono text-white/80">Loading your portfolio…</p>
+          <p className="text-white/80">Loading your portfolio…</p>
         </div>
       </div>
     );
@@ -188,19 +188,19 @@ const Portfolio: React.FC = () => {
       )}
 
       {/* Summary */}
-      <div className="panel-ticks bg-black rounded-xl border border-white/10 grid grid-cols-1 md:grid-cols-3">
+      <div className="bg-black rounded-xl border border-white/10 grid grid-cols-1 md:grid-cols-3">
         <div className="px-6 py-5 border-b md:border-b-0 md:border-r border-white/10">
           <div className="section-label mb-1">Total value</div>
-          <div className="font-mono text-2xl font-medium tracking-tight">${fmt(totalValue)}</div>
+          <div className="text-2xl font-medium">${fmt(totalValue)}</div>
         </div>
         <div className="px-6 py-5 border-b md:border-b-0 md:border-r border-white/10">
           <div className="section-label mb-1">Total cost</div>
-          <div className="font-mono text-2xl font-medium tracking-tight">${fmt(totalCost)}</div>
+          <div className="text-2xl font-medium">${fmt(totalCost)}</div>
         </div>
         <div className="px-6 py-5">
           <div className="section-label mb-1">Total gain / loss</div>
-          <div className={`font-mono text-2xl font-medium tracking-tight ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-            {totalGainLoss >= 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(totalGainLoss))}
+          <div className={`text-2xl font-medium ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+            {totalGainLoss >= 0 ? '+' : '−'}${fmt(Math.abs(totalGainLoss))}
             <span className="text-base ml-2">({totalGainLossPercent >= 0 ? '+' : ''}{totalGainLossPercent.toFixed(2)}%)</span>
           </div>
         </div>
@@ -210,7 +210,7 @@ const Portfolio: React.FC = () => {
       <div className="bg-black rounded-xl border border-white/10">
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="section-label">Positions</h3>
-          <span className="font-mono text-sm text-white/50">{positions.length} held</span>
+          <span className="text-sm text-white/50">{positions.length} held</span>
         </div>
         {positions.length > 0 ? (
           <div className="overflow-x-auto">
@@ -227,7 +227,7 @@ const Portfolio: React.FC = () => {
                   <th className="px-6 py-3 font-medium"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="font-mono">
+              <tbody className="">
                 {positions.map((position) => {
                   const currentPrice = position.currentPrice;
                   const value = currentPrice != null ? currentPrice * position.shares : null;
@@ -304,7 +304,7 @@ const Portfolio: React.FC = () => {
       {/* Add/Edit Modal */}
       {(showAddModal || editingPosition) && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="panel-ticks bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
+          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold">{editingPosition ? `Edit ${ticker}` : 'Add position'}</h3>
               <button
@@ -329,7 +329,7 @@ const Portfolio: React.FC = () => {
                   value={ticker}
                   onChange={(e) => setTicker(e.target.value.toUpperCase())}
                   disabled={!!editingPosition}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 font-mono focus:outline-none focus:border-emerald-600 disabled:opacity-50 uppercase"
+                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 focus:outline-none focus:border-emerald-600 disabled:opacity-50 uppercase"
                   placeholder="AAPL"
                 />
               </div>
@@ -340,7 +340,7 @@ const Portfolio: React.FC = () => {
                   type="number"
                   value={shares}
                   onChange={(e) => setShares(e.target.value)}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 font-mono focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 focus:outline-none focus:border-emerald-600"
                   placeholder="100"
                   step="0.0001"
                 />
@@ -352,7 +352,7 @@ const Portfolio: React.FC = () => {
                   type="number"
                   value={avgCost}
                   onChange={(e) => setAvgCost(e.target.value)}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 font-mono focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 focus:outline-none focus:border-emerald-600"
                   placeholder="150.00"
                   step="0.01"
                 />

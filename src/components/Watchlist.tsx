@@ -108,7 +108,7 @@ const Watchlist: React.FC = () => {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="font-mono text-white/80">Loading watchlist…</p>
+          <p className="text-white/80">Loading watchlist…</p>
         </div>
       </div>
     );
@@ -153,11 +153,11 @@ const Watchlist: React.FC = () => {
             return (
               <div
                 key={stock.ticker}
-                className="panel-ticks bg-black rounded-xl border border-white/10 hover:border-white/20 transition-colors overflow-hidden"
+                className="bg-black rounded-xl border border-white/10 hover:border-white/20 transition-colors overflow-hidden"
               >
                 <div className="px-5 pt-4">
                   <div className="flex items-start justify-between">
-                    <h3 className="font-mono text-lg font-medium tracking-wider">{stock.ticker}</h3>
+                    <h3 className="text-lg font-medium">{stock.ticker}</h3>
                     <button
                       onClick={() => handleRemoveTicker(stock.ticker)}
                       aria-label={`Remove ${stock.ticker} from watchlist`}
@@ -167,12 +167,12 @@ const Watchlist: React.FC = () => {
                       <X size={18} />
                     </button>
                   </div>
-                  <div className="font-mono text-2xl font-medium tracking-tight mt-1">
+                  <div className="text-2xl font-medium mt-1">
                     {stock.price != null ? stock.price.toFixed(2) : <span className="text-white/60 text-base">Price unavailable</span>}
                   </div>
                   {stock.change != null && stock.changePercent != null && (
-                    <div className={`font-mono text-sm mt-1 ${up ? 'text-green-400' : 'text-red-400'}`}>
-                      {up ? '▲ +' : '▼ '}
+                    <div className={`text-sm mt-1 ${up ? 'text-green-400' : 'text-red-400'}`}>
+                      {up ? '+' : ''}
                       {stock.change.toFixed(2)} ({up ? '+' : ''}
                       {stock.changePercent.toFixed(2)}%) <span className="text-white/50">today</span>
                     </div>
@@ -202,7 +202,7 @@ const Watchlist: React.FC = () => {
       {/* Add Stock Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="panel-ticks bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
+          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold">Add to watchlist</h3>
               <button
@@ -228,7 +228,7 @@ const Watchlist: React.FC = () => {
                       handleAddTicker();
                     }
                   }}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-3 font-mono focus:outline-none focus:border-emerald-600 uppercase"
+                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-600 uppercase"
                   placeholder="AAPL"
                   autoFocus
                 />

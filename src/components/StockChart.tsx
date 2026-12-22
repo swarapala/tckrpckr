@@ -11,7 +11,6 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
-import { useResolvedTheme } from '../lib/preferences';
 
 interface ChartDataPoint {
   date: string;
@@ -30,15 +29,13 @@ interface StockChartProps {
 const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
   const [showBollinger, setShowBollinger] = useState(false);
   const [showSMA, setShowSMA] = useState(true);
-  const theme = useResolvedTheme();
-  // Matches the color tokens in App.css (SVG attributes can't read CSS variables)
-  const colors =
-    theme === 'light'
-      ? { grid: '#e5e7eb', axis: '#6b7280', tooltipBg: '#ffffff', tooltipBorder: '#d1d5db',
-          gain: '#0f6e46', loss: '#b42318', sma20: '#b7791f', sma50: '#5b6b8c', band: '#6b7280', volume: '#9ca3af' }
-      : { grid: '#1f2328', axis: '#8b929b', tooltipBg: '#111316', tooltipBorder: '#2a2f35',
-          gain: '#34a874', loss: '#e05252', sma20: '#d4a046', sma50: '#8fa3c7', band: '#8b929b', volume: '#4b5563' };
-  const axisStyle = { fontSize: '13px', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' };
+  // Color tokens from App.css, so the chart follows the theme
+  const token = (name: string, alpha = 1) => `rgb(var(--c-${name}) / ${alpha})`;
+  const colors = {
+    grid: token('fg', 0.12), axis: token('fg', 0.65), tooltipBg: token('surface'), tooltipBorder: token('fg', 0.2),
+    gain: token('gain'), loss: token('loss'), sma20: token('warn'), sma50: token('line'), band: token('fg', 0.5), volume: token('fg', 0.4),
+  };
+  const axisStyle = { fontSize: '13px', fontFamily: 'var(--font-text)' };
   const up = !!data && data.length > 1 && data[data.length - 1].close >= data[0].close;
 
   // Short ranges (1D, 5D) have several points per day, so label them with times
@@ -100,7 +97,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
     const data = payload[0].payload;
     return (
-      <div className="bg-black border border-white/15 rounded-lg px-4 py-3 font-mono">
+      <div className="bg-black border border-white/15 rounded-lg px-4 py-3 ">
         <p className="text-sm text-white/60 mb-2">{data.displayDate}</p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between gap-4">
@@ -273,7 +270,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             contentStyle={{
               backgroundColor: colors.tooltipBg,
               border: `1px solid ${colors.tooltipBorder}`,
-              borderRadius: '4px',
+              borderRadius: '2px',
               fontFamily: axisStyle.fontFamily,
             }}
           />

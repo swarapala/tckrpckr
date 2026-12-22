@@ -56,7 +56,7 @@ const News: React.FC = () => {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="font-mono text-white/80">Loading news…</p>
+          <p className="text-white/80">Loading news…</p>
         </div>
       </div>
     );
@@ -126,7 +126,7 @@ const News: React.FC = () => {
                   
                   <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>
                   
-                  <div className="flex items-center gap-3 font-mono text-xs tracking-wider uppercase text-white/50">
+                  <div className="flex items-center gap-3 text-xs uppercase text-white/50">
                     <span className="text-emerald-400">{article.source}</span>
                     <span>·</span>
                     <span>{getTimeAgo(article.publishedAt)}</span>
