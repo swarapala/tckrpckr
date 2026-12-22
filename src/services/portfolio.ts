@@ -16,23 +16,40 @@ export interface Portfolio {
   created_at: string;
 }
 
-// Get user's default portfolio
-export const getDefaultPortfolio = async (): Promise<Portfolio | null> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+const LOAD_FAILED = "Your portfolio couldn't be loaded. Please try again.";
+
+/**
+ * The user's portfolio, created on the first visit. Throws if it can't be loaded, so a failure never
+ * looks like an empty portfolio.
+ */
+export const getDefaultPortfolio = async (): Promise<Portfolio> => {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Please sign in again.');
 
   const { data, error } = await supabase
     .from('portfolios')
     .select('*')
-    .eq('user_id', user.id)
-    .single();
+    .eq('user_id', session.user.id)
+    .order('created_at')
+    .limit(1)
+    .maybeSingle();
 
   if (error) {
     console.error('Error fetching portfolio:', error);
-    return null;
+    throw new Error(LOAD_FAILED);
   }
+  if (data) return data;
 
-  return data;
+  const created = await supabase
+    .from('portfolios')
+    .insert([{ user_id: session.user.id, name: 'My Portfolio' }])
+    .select()
+    .single();
+  if (created.error) {
+    console.error('Error creating portfolio:', created.error);
+    throw new Error(LOAD_FAILED);
+  }
+  return created.data;
 };
 
 // Get all positions for a portfolio
@@ -45,7 +62,7 @@ export const getPositions = async (portfolioId: string): Promise<Position[]> => 
 
   if (error) {
     console.error('Error fetching positions:', error);
-    return [];
+    throw new Error(LOAD_FAILED);
   }
 
   return data.map(pos => ({

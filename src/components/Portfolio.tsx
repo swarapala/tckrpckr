@@ -3,6 +3,7 @@ import { Plus, Trash2, Edit2, X } from 'lucide-react';
 import ImportPositions from './ImportPositions';
 import PortfolioCheckup from './PortfolioCheckup';
 import ConfirmDialog from './ConfirmDialog';
+import LoadFailed from './LoadFailed';
 import TickerInput, { keepFocusOnButtons } from './TickerInput';
 import { fetchQuotes, checkTicker, ApiError } from '../services/api';
 import {
@@ -23,6 +24,7 @@ const Portfolio: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Form state
   const [ticker, setTicker] = useState('');
@@ -42,11 +44,11 @@ const Portfolio: React.FC = () => {
 
   const loadPortfolio = async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
-    const portfolio = await getDefaultPortfolio();
-    
-    if (portfolio) {
-      setPortfolioId(portfolio.id);
+    try {
+      const portfolio = await getDefaultPortfolio();
       const loadedPositions = await getPositions(portfolio.id);
+      setLoadError(null);
+      setPortfolioId(portfolio.id);
       // Keep the prices already on screen until new ones arrive
       setPositions((prev) =>
         loadedPositions.map((p) => ({ ...p, currentPrice: prev.find((old) => old.ticker === p.ticker)?.currentPrice }))
@@ -67,8 +69,9 @@ const Portfolio: React.FC = () => {
           setPriceError((error as ApiError).message);
         }
       }
+    } catch (error) {
+      setLoadError((error as Error).message);
     }
-    
     setLoading(false);
   };
 
@@ -206,6 +209,9 @@ const Portfolio: React.FC = () => {
       </div>
     );
   }
+
+  // Shown instead of the page, so missing positions aren't taken for an empty portfolio
+  if (loadError) return <LoadFailed title="Portfolio" message={loadError} onRetry={() => loadPortfolio()} />;
 
   const fmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 

@@ -10,6 +10,7 @@ import {
   Watchlist as WatchlistType,
 } from '../services/watchlist';
 import ConfirmDialog from './ConfirmDialog';
+import LoadFailed from './LoadFailed';
 import TickerInput, { keepFocusOnButtons } from './TickerInput';
 import { fetchQuotes, fetchStockData, checkTicker, Quote, ApiError } from '../services/api';
 
@@ -31,6 +32,7 @@ const Watchlist: React.FC = () => {
   const [adding, setAdding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     loadWatchlist();
@@ -47,13 +49,14 @@ const Watchlist: React.FC = () => {
 
   const loadWatchlist = async () => {
     setLoading(true);
-    const data = await getDefaultWatchlist();
-    setWatchlist(data);
-
-    if (data && data.tickers.length > 0) {
-      await loadStockPrices(data.tickers);
+    try {
+      const data = await getDefaultWatchlist();
+      setLoadError(null);
+      setWatchlist(data);
+      if (data.tickers?.length > 0) await loadStockPrices(data.tickers);
+    } catch (error) {
+      setLoadError((error as Error).message);
     }
-
     setLoading(false);
   };
 
@@ -138,6 +141,8 @@ const Watchlist: React.FC = () => {
       </div>
     );
   }
+
+  if (loadError) return <LoadFailed title="Watchlist" message={loadError} onRetry={loadWatchlist} />;
 
   return (
     <div className="space-y-6">
