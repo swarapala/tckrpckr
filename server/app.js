@@ -5,6 +5,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
+const { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary } = require('./company');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -145,6 +146,12 @@ setInterval(() => {
 
 const CHAT_LIMIT_PER_HOUR = Number(process.env.CHAT_LIMIT_PER_HOUR || 20);
 const CHAT_LIMIT_MESSAGE = `You've reached the limit of ${CHAT_LIMIT_PER_HOUR} AI questions per hour. Please try again later.`;
+const chatRateLimit = rateLimit({
+  name: 'chat',
+  limit: CHAT_LIMIT_PER_HOUR,
+  windowMs: 60 * 60 * 1000,
+  message: CHAT_LIMIT_MESSAGE,
+});
 
 // Health check (no sign-in needed)
 app.get(['/health', '/api/health'], (req, res) => {
@@ -695,11 +702,19 @@ app.get('/api/pe', async (req, res) => {
 const NEWS_CATEGORIES = new Set(['general', 'merger']);
 const MAX_NEWS_STOCKS = 12;
 
-async function finnhubNews(path, params) {
+async function finnhub(path, params) {
   const query = new URLSearchParams({ ...params, token: process.env.FINNHUB_API_KEY });
   const response = await fetch(`https://finnhub.io/api/v1/${path}?${query}`);
   if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
-  const articles = await response.json();
+  return response.json();
+}
+
+/** Date in New York, where these stocks trade, as YYYY-MM-DD */
+const marketDate = (daysFromNow = 0) =>
+  new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+async function finnhubNews(path, params) {
+  const articles = await finnhub(path, params);
   return articles.slice(0, 20).map((article) => ({
     id: article.id,
     title: article.headline,
@@ -799,15 +814,105 @@ function cleanHistory(raw) {
   return turns;
 }
 
+// Company figures (P/E, dividend, next earnings) for the Analysis page. Null for most funds.
+const getCompany = (ticker) =>
+  cached(`company:${ticker}`, 6 * 60 * 60 * 1000, async () => {
+    const [profile, metric, calendar] = await Promise.allSettled([
+      finnhub('stock/profile2', { symbol: ticker }),
+      finnhub('stock/metric', { symbol: ticker, metric: 'all' }),
+      finnhub('calendar/earnings', { symbol: ticker, from: marketDate(), to: marketDate(120) }),
+    ]);
+    // Without the profile the currency is unknown, and without the metrics there is little to show
+    if (profile.status === 'rejected') throw profile.reason;
+    if (metric.status === 'rejected') throw metric.reason;
+    if (calendar.status === 'rejected') console.error(`Earnings date ${ticker}:`, calendar.reason.message);
+    return shapeCompany({ profile: profile.value, metric: metric.value, calendar: calendar.value }, marketDate());
+  });
+
+app.get('/api/company/:ticker', async (req, res) => {
+  const ticker = parseTicker(req.params.ticker);
+  if (!ticker) return res.status(400).json({ error: 'That does not look like a ticker symbol.' });
+  try {
+    res.json({ company: await getCompany(ticker) });
+  } catch (error) {
+    console.error(`Company ${ticker}:`, error.message);
+    res.status(502).json({ error: "Company figures couldn't be loaded. Please try again shortly." });
+  }
+});
+
+const SUMMARY_TTL = 12 * 60 * 60 * 1000;
+
+async function writeSummary(ticker) {
+  const [asset, snaps, company] = await Promise.all([
+    getAssetInfo(ticker),
+    getSnapshots([ticker]),
+    getCompany(ticker).catch(() => null), // the summary can still be written from its searches
+  ]);
+  if (!asset) return null;
+  const quote = quoteFromSnapshot(ticker, snaps.get(ticker));
+  const messages = [
+    { role: 'user', content: summaryRequest({ ticker, name: asset.name, price: quote.price, company, today: marketDate() }) },
+  ];
+
+  const content = [];
+  let response;
+  // A long search can pause; sending the answer so far lets it carry on
+  for (let turn = 0; turn < 3; turn++) {
+    response = await anthropic.beta.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low' },
+      system: SUMMARY_SYSTEM,
+      messages,
+      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }],
+    });
+    content.push(...response.content);
+    if (response.stop_reason !== 'pause_turn') break;
+    messages.push({ role: 'assistant', content: response.content });
+  }
+  const summary = response.stop_reason === 'end_turn' ? readSummary(content) : null;
+  if (!summary) throw new Error(`no usable summary (${response.stop_reason})`);
+  return { ...summary, writtenAt: new Date().toISOString() };
+}
+
+// Written summary of one stock. Everyone gets the same text, so a saved copy is reused and isn't counted.
+app.post(
+  '/api/summary/:ticker',
+  (req, res, next) => {
+    const ticker = parseTicker(req.params.ticker);
+    if (!ticker) return res.status(400).json({ error: 'That does not look like a ticker symbol.' });
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return res.status(500).json({ error: 'Summaries are not configured on the server.' });
+    }
+    const saved = cache.get(`summary:${ticker}`);
+    if (saved && saved.expires > Date.now()) return res.json(saved.value);
+    req.ticker = ticker;
+    next();
+  },
+  chatRateLimit,
+  limitChatQuestions,
+  async (req, res) => {
+    try {
+      const summary = await writeSummary(req.ticker);
+      if (!summary) return res.status(404).json({ error: `No stock found for ${req.ticker}.` });
+      cache.set(`summary:${req.ticker}`, { value: summary, expires: Date.now() + SUMMARY_TTL });
+      res.json(summary);
+    } catch (error) {
+      console.error(`Summary ${req.ticker}:`, error?.message || error);
+      if (error instanceof Anthropic.RateLimitError) {
+        return res.status(503).json({ error: 'Summaries are busy right now. Please try again in a minute.' });
+      }
+      res.status(502).json({ error: "The summary couldn't be written. Please try again later." });
+    }
+  }
+);
+
 // AI assistant
 app.post(
   '/api/chat',
-  rateLimit({
-    name: 'chat',
-    limit: CHAT_LIMIT_PER_HOUR,
-    windowMs: 60 * 60 * 1000,
-    message: CHAT_LIMIT_MESSAGE,
-  }),
+  chatRateLimit,
   (req, res, next) => {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) return res.status(400).json({ error: 'Please type a question.' });

@@ -81,7 +81,7 @@ export const Terms: React.FC = () => (
     </Section>
     <Section title="The research assistant can be wrong">
       <p>
-        Answers from the research assistant are written by an AI model, and it can make mistakes. Check important facts
+        Its answers and the stock summaries are written by an AI model, and it can make mistakes. Check important facts
         at their source. The number of questions you can ask each hour is limited.
       </p>
     </Section>
@@ -132,7 +132,7 @@ export const Privacy: React.FC = () => (
           Anthropic receives what you type to the research assistant, along with earlier messages in the same
           conversation, to write an answer. Don't include private details, such as account numbers.
         </li>
-        <li>Alpaca and Finnhub supply prices and news. They receive ticker symbols, not who asked.</li>
+        <li>Alpaca and Finnhub supply prices, company figures and news. They receive ticker symbols, not who asked.</li>
         <li>Google Fonts supplies the lettering, so your browser contacts Google when a page loads.</li>
       </ul>
     </Section>
