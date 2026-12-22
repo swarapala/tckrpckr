@@ -873,7 +873,7 @@ async function writeSummary(ticker) {
       max_tokens: 8000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'low' },
+      output_config: { effort: 'medium' },
       system: SUMMARY_SYSTEM,
       messages,
       tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }],
