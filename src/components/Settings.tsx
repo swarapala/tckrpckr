@@ -101,7 +101,7 @@ const Settings: React.FC = () => {
           <span className="break-all">{user?.email}</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 mt-2 border-t border-white/10">
-          <span className="text-white/75">Delete your account, positions and watchlist</span>
+          <span className="text-white/75">Delete your account, positions, options and watchlist</span>
           <button
             onClick={() => {
               setTyped('');
@@ -125,7 +125,7 @@ const Settings: React.FC = () => {
             (await deleteAccount()) ? null : "Your account couldn't be deleted. Nothing was changed. Please try again later."
           }
         >
-          <p>Your account, positions and watchlist will be removed for good. This can't be undone.</p>
+          <p>Your account, positions, options and watchlist will be removed for good. This can't be undone.</p>
           <label className="block">
             <span className="block text-sm font-medium mb-2">Type DELETE to confirm</span>
             <input

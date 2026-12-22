@@ -112,7 +112,7 @@ export const Privacy: React.FC = () => (
     <Section title="What is saved">
       <ul className="list-disc ml-5 space-y-1">
         <li>Your name, your email address and an encrypted form of your password.</li>
-        <li>The positions and watchlist you enter.</li>
+        <li>The positions, options and watchlist you enter.</li>
         <li>How many research assistant questions you've asked in the past hour, to keep to the limit.</li>
         <li>Your text size, color theme, menu width and sign-in, kept in your own browser.</li>
       </ul>
@@ -120,13 +120,13 @@ export const Privacy: React.FC = () => (
     </Section>
     <Section title="What it's used for">
       <p>
-        Only to run the site: to sign you in, show your portfolio and watchlist, and answer your questions. Your
+        Only to run the site: to sign you in, show your portfolio, options and watchlist, and answer your questions. Your
         information isn't sold, and there are no ads or advertising trackers.
       </p>
     </Section>
     <Section title="Companies that help run the site">
       <ul className="list-disc ml-5 space-y-1">
-        <li>Supabase stores accounts, portfolios and watchlists.</li>
+        <li>Supabase stores accounts, portfolios, options and watchlists.</li>
         <li>Vercel hosts the site and keeps technical logs, such as the time of a request.</li>
         <li>
           Anthropic receives what you type to the research assistant, along with earlier messages in the same
@@ -144,7 +144,7 @@ export const Privacy: React.FC = () => (
     </Section>
     <Section title="Deleting your information">
       <p>
-        Open Settings and choose Delete account. Your account, positions and watchlist are removed right away. Copies in
+        Open Settings and choose Delete account. Your account, positions, options and watchlist are removed right away. Copies in
         our database provider's backups are removed as those backups expire.
       </p>
     </Section>

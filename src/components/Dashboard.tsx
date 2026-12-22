@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Settings from './Settings';
-import { Menu, X, TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Menu, X, TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star, Layers, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import MarketOverview from './MarketOverview';
 import News from './News';
 import ChatBot, { useConversation } from './ChatBot';
 import Screener from './Screener';
 import StockAnalysis from './StockAnalysis';
 import Portfolio from './Portfolio';
+import Options from './Options';
 import { useAuth } from '../contexts/AuthContext';
 import Watchlist from './Watchlist';
 import { useResolvedTheme } from '../lib/preferences';
@@ -17,7 +18,7 @@ import StockSearch from './StockSearch';
 import { useSidebarWidth, SIDEBAR_MAX, SIDEBAR_COLLAPSED } from '../lib/sidebarWidth';
 
 
-type View = 'market' | 'analysis' | 'portfolio' | 'news' | 'chat' | 'screener' | 'watchlist' | 'settings';
+type View = 'market' | 'analysis' | 'portfolio' | 'options' | 'news' | 'chat' | 'screener' | 'watchlist' | 'settings';
 const Dashboard: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('market');
   const [selectedTicker, setSelectedTicker] = useState<string>('AAPL');
@@ -54,49 +55,29 @@ const Dashboard: React.FC = () => {
     { id: 'market' as View, label: 'Market', icon: TrendingUp, key: '1' },
     { id: 'analysis' as View, label: 'Analysis', icon: BarChart3, key: '2' },
     { id: 'portfolio' as View, label: 'Portfolio', icon: Briefcase, key: '3' },
-    { id: 'news' as View, label: 'News', icon: Newspaper, key: '4' },
-    { id: 'chat' as View, label: 'Research assistant', icon: MessageSquare, key: '5' },
-    { id: 'screener' as View, label: 'Screener', icon: Filter, key: '6' },
-    { id: 'watchlist' as View, label: 'Watchlist', icon: Star, key: '7' },
+    { id: 'options' as View, label: 'Options', icon: Layers, key: '4' },
+    { id: 'news' as View, label: 'News', icon: Newspaper, key: '5' },
+    { id: 'chat' as View, label: 'Research assistant', icon: MessageSquare, key: '6' },
+    { id: 'screener' as View, label: 'Screener', icon: Filter, key: '7' },
+    { id: 'watchlist' as View, label: 'Watchlist', icon: Star, key: '8' },
   ];
 
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
       // Don't trigger if user is typing in an input
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
         return;
       }
 
-      switch (e.key) {
-        case '/':
-          e.preventDefault();
-          document.getElementById('ticker-search')?.focus();
-          break;
-        case '1':
-          setCurrentView('market');
-          break;
-        case '2':
-          setCurrentView('analysis');
-          break;
-        case '3':
-          setCurrentView('portfolio');
-          break;
-        case '4':
-          setCurrentView('news');
-          break;
-        case '5':
-          setCurrentView('chat');
-          break;
-        case '6':
-          setCurrentView('screener');
-          break;
-        case '7':
-          setCurrentView('watchlist');
-          break;
-        case 's':
-          setCurrentView('settings');
-          break;
+      const page = navigationItems.find((item) => item.key === e.key);
+      if (page) {
+        setCurrentView(page.id);
+      } else if (e.key === 's') {
+        setCurrentView('settings');
+      } else if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('ticker-search')?.focus();
       }
     };
 
@@ -111,7 +92,7 @@ const Dashboard: React.FC = () => {
         <span className="text-white/70">·</span>
         <span>v{APP_VERSION} beta</span>
         <span className="text-white/70 hidden lg:inline">·</span>
-        <span className="text-white/70 hidden lg:inline">Press / to search, 1–7 to switch pages</span>
+        <span className="text-white/70 hidden lg:inline">Press / to search, 1–8 to switch pages</span>
       </div>
       <div className="flex items-center gap-4">
         <a href="/terms" target="_blank" rel="noopener" className="py-2 lg:py-0 hover:text-white transition-colors">Terms</a>
@@ -324,6 +305,7 @@ const Dashboard: React.FC = () => {
             />
           )}
           {currentView === 'portfolio' && <Portfolio />}
+          {currentView === 'options' && <Options />}
           {currentView === 'news' && <News />}
           {currentView === 'chat' && <ChatBot conversation={conversation} />}
           {currentView === 'screener' && <Screener />}

@@ -4,6 +4,7 @@ const cors = require('cors');
 const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
+const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -215,7 +216,8 @@ async function getSnapshots(symbols) {
   });
 }
 
-// One year of daily bars per symbol, used for 52-week high/low and average volume
+// One year of daily bars per symbol, used for 52-week figures and average volume.
+// Adjusted for splits, so a 10-for-1 split doesn't look like a 90% fall.
 async function getYearStats(symbols) {
   const key = `year:${[...symbols].sort().join(',')}`;
   return cached(key, 60 * 60 * 1000, async () => {
@@ -225,12 +227,16 @@ async function getYearStats(symbols) {
         start: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
         end: recentCutoff().toISOString(),
         timeframe: '1Day',
+        adjustment: 'split',
       })
     );
     const stats = new Map();
     for (const [symbol, list] of bars) {
       if (!list.length) continue;
+      // Stocks listed less than a year ago have no price from 52 weeks back
+      const daysCovered = (Date.now() - Date.parse(list[0].Timestamp)) / (24 * 60 * 60 * 1000);
       stats.set(symbol, {
+        yearAgoClose: daysCovered >= 355 ? list[0].ClosePrice : null,
         fiftyTwoWeekHigh: Math.max(...list.map((b) => b.HighPrice)),
         fiftyTwoWeekLow: Math.min(...list.map((b) => b.LowPrice)),
         avgVolume: list.reduce((sum, b) => sum + b.Volume, 0) / list.length,
@@ -254,6 +260,8 @@ function quoteFromSnapshot(symbol, snap, stats) {
     fiftyTwoWeekHigh: stats?.fiftyTwoWeekHigh ?? null,
     fiftyTwoWeekLow: stats?.fiftyTwoWeekLow ?? null,
     avgVolume: stats?.avgVolume ?? null,
+    // Fraction, price change only (dividends not included)
+    fiftyTwoWeekReturn: price != null && stats?.yearAgoClose ? price / stats.yearAgoClose - 1 : null,
     asOf: snap?.LatestTrade?.Timestamp ?? null,
   };
 }
@@ -472,6 +480,215 @@ app.get('/api/market/clock', async (req, res) => {
   } catch (error) {
     providerError(res, 'Market clock', error);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Options
+// ---------------------------------------------------------------------------
+
+const newYorkDate = (date = new Date()) => date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+/** Strikes further than this from the stock price are left out of the chain (0.5 = 50%) */
+const STRIKE_RANGE = 0.5;
+const MAX_CHAIN_CONTRACTS = 4000;
+const MAX_OPTION_QUOTES = 300;
+
+const tickerParam = (req, res) => {
+  const ticker = parseTicker(req.params.ticker);
+  if (!ticker) res.status(400).json({ error: 'That does not look like a ticker symbol.' });
+  return ticker;
+};
+
+async function latestPrice(ticker) {
+  const snap = (await getSnapshots([ticker])).get(ticker);
+  return quoteFromSnapshot(ticker, snap).price;
+}
+
+/** Runs a lookup by stock ticker. For tickers with a dot it also tries BRKB if BRK.B finds nothing. */
+async function byUnderlying(ticker, lookUp) {
+  if (!ticker.includes('.')) return lookUp(ticker);
+  const found = await lookUp(ticker).catch(() => []);
+  return found.length ? found : lookUp(optionRoot(ticker));
+}
+
+// Dates on which a stock's options expire, soonest first. Empty if it has no options.
+app.get('/api/options/expirations/:ticker', async (req, res) => {
+  const ticker = tickerParam(req, res);
+  if (!ticker) return;
+
+  try {
+    const dates = await cached(`expirations:${ticker}`, 60 * 60 * 1000, async () => {
+      const price = await latestPrice(ticker);
+      const contracts = await byUnderlying(ticker, async (symbol) => {
+        const found = [];
+        let pageToken;
+        do {
+          const page = await alpaca.sendRequest('/options/contracts', {
+            underlying_symbols: symbol,
+            type: 'call', // puts expire on the same dates
+            expiration_date_gte: newYorkDate(),
+            expiration_date_lte: newYorkDate(new Date(Date.now() + 4 * 365 * 24 * 60 * 60 * 1000)),
+            ...(price != null && {
+              strike_price_gte: (price * (1 - STRIKE_RANGE)).toFixed(2),
+              strike_price_lte: (price * (1 + STRIKE_RANGE)).toFixed(2),
+            }),
+            limit: 10000,
+            ...(pageToken && { page_token: pageToken }),
+          });
+          found.push(...(page.option_contracts || []));
+          pageToken = page.next_page_token;
+        } while (pageToken);
+        return found;
+      });
+      const root = optionRoot(ticker);
+      return [...new Set(contracts.filter((c) => c.root_symbol === root).map((c) => c.expiration_date))].sort();
+    });
+    res.json(dates);
+  } catch (error) {
+    providerError(res, `Option dates ${ticker}`, error);
+  }
+});
+
+// Puts or calls on a stock: /api/options/chain/AAPL?type=put&from=2026-01-16&to=2026-01-16
+app.get('/api/options/chain/:ticker', async (req, res) => {
+  const ticker = tickerParam(req, res);
+  if (!ticker) return;
+  const type = req.query.type === 'call' ? 'call' : 'put';
+  const { from, to } = req.query;
+  if (!isDate(from) || !isDate(to) || from > to) {
+    return res.status(400).json({ error: 'Choose a start date and a later end date.' });
+  }
+
+  try {
+    const chain = await cached(`chain:${ticker}:${type}:${from}:${to}`, 60 * 1000, async () => {
+      const underlyingPrice = await latestPrice(ticker);
+      if (underlyingPrice == null) return { underlyingPrice, contracts: [], truncated: false };
+
+      const snaps = await byUnderlying(ticker, (symbol) =>
+        alpaca.getOptionChain(symbol, {
+          type,
+          expiration_date_gte: from,
+          expiration_date_lte: to,
+          strike_price_gte: (underlyingPrice * (1 - STRIKE_RANGE)).toFixed(2),
+          strike_price_lte: (underlyingPrice * (1 + STRIKE_RANGE)).toFixed(2),
+          totalLimit: MAX_CHAIN_CONTRACTS,
+        })
+      );
+      const root = optionRoot(ticker);
+      const contracts = [];
+      for (const snap of snaps) {
+        const parts = parseContract(snap.Symbol);
+        // Contracts changed by a merger or split have another root (like AAPL1) and may not cover 100 shares
+        if (!parts || parts.root !== root) continue;
+        contracts.push({
+          contract: parts.contract,
+          expiry: parts.expiry,
+          strike: parts.strike,
+          ...optionQuote(snap),
+        });
+      }
+      contracts.sort((a, b) => (a.expiry < b.expiry ? -1 : a.expiry > b.expiry ? 1 : a.strike - b.strike));
+      return { underlyingPrice, contracts, truncated: snaps.length >= MAX_CHAIN_CONTRACTS };
+    });
+    res.json(chain);
+  } catch (error) {
+    providerError(res, `Option chain ${ticker}`, error);
+  }
+});
+
+// Current values of particular contracts: /api/options/quotes?contracts=AAPL260116C00150000
+app.get('/api/options/quotes', async (req, res) => {
+  const wanted = [...new Set(String(req.query.contracts || '').split(','))].map(parseContract).filter(Boolean);
+  if (!wanted.length) return res.status(400).json({ error: 'No valid options given.' });
+  if (wanted.length > MAX_OPTION_QUOTES) {
+    return res.status(400).json({ error: `At most ${MAX_OPTION_QUOTES} options per request.` });
+  }
+
+  try {
+    const symbols = wanted.map((w) => w.contract).sort();
+    const quotes = await cached(`optquotes:${symbols.join(',')}`, 30 * 1000, async () => {
+      // Every stock trades on the same days, so one busy fund gives the latest and previous trading day
+      const market = (await getSnapshots(['SPY'])).get('SPY');
+      const tradingDay = market?.DailyBar?.Timestamp?.slice(0, 10) ?? null;
+      const previousDay = market?.PrevDailyBar?.Timestamp?.slice(0, 10) ?? null;
+
+      const result = [];
+      for (let i = 0; i < symbols.length; i += 100) {
+        for (const snap of await alpaca.getOptionSnapshots(symbols.slice(i, i + 100))) {
+          result.push({
+            contract: snap.Symbol,
+            price: optionPrice(snap),
+            previousClose: optionPreviousClose(snap, previousDay),
+            tradingDay,
+          });
+        }
+      }
+      return result;
+    });
+    res.json(quotes);
+  } catch (error) {
+    providerError(res, 'Option quotes', error);
+  }
+});
+
+// Does this contract exist? Checked before saving it.
+app.get('/api/options/contracts/:contract', async (req, res) => {
+  const parts = parseContract(req.params.contract);
+  const notFound = () =>
+    res.status(404).json({ error: "That option doesn't exist. Check the strike price and expiration date with your broker." });
+  if (!parts) return notFound();
+
+  try {
+    const found = await cached(`contract:${parts.contract}`, 60 * 60 * 1000, () =>
+      alpaca.sendRequest(`/options/contracts/${parts.contract}`).catch((error) => {
+        if (error?.response?.status === 404) return null;
+        throw error;
+      })
+    );
+    if (!found) return notFound();
+    res.json({ contract: parts.contract });
+  } catch (error) {
+    console.error(`Option check ${parts.contract}:`, error?.message || error);
+    res.status(502).json({ error: "We couldn't check that option just now, so nothing was saved. Please try again." });
+  }
+});
+
+// Price ÷ earnings over the past 12 months, from Finnhub: /api/pe?symbols=AAPL,KO
+// A stock is null if it has no earnings to compare with, and left out if the lookup failed.
+const MAX_PE_STOCKS = 50;
+
+app.get('/api/pe', async (req, res) => {
+  const symbols = [...new Set(String(req.query.symbols || '').split(',').map(parseTicker).filter(Boolean))];
+  if (!symbols.length) return res.status(400).json({ error: 'No valid symbols given.' });
+  if (symbols.length > MAX_PE_STOCKS) {
+    return res.status(400).json({ error: `At most ${MAX_PE_STOCKS} symbols per request.` });
+  }
+  if (!process.env.FINNHUB_API_KEY) {
+    console.error('FINNHUB_API_KEY not configured');
+    return res.status(500).json({ error: 'P/E figures are not configured on the server.' });
+  }
+
+  const lookUp = (symbol) =>
+    cached(`pe:${symbol}`, 12 * 60 * 60 * 1000, async () => {
+      const query = new URLSearchParams({ symbol, metric: 'all', token: process.env.FINNHUB_API_KEY });
+      const response = await fetch(`https://finnhub.io/api/v1/stock/metric?${query}`);
+      if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
+      const metric = (await response.json()).metric || {};
+      const pe = metric.peTTM ?? metric.peBasicExclExtraTTM ?? null;
+      return pe > 0 ? pe : null;
+    });
+
+  const result = {};
+  // A few at a time, since Finnhub limits calls per second
+  for (let i = 0; i < symbols.length; i += 10) {
+    const batch = symbols.slice(i, i + 10);
+    const settled = await Promise.allSettled(batch.map(lookUp));
+    settled.forEach((outcome, j) => {
+      if (outcome.status === 'fulfilled') result[batch[j]] = outcome.value;
+      else console.error(`P/E ${batch[j]}:`, outcome.reason?.message || outcome.reason);
+    });
+  }
+  res.json(result);
 });
 
 // Market news from Finnhub

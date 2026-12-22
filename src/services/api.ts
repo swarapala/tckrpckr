@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { supabase } from '../lib/supabase';
+import type { OptionType } from '../lib/options';
 
 const API_BASE_URL = (import.meta as any).env.VITE_APP_API_URL || '/api';
 
@@ -58,6 +59,8 @@ export interface Quote {
   fiftyTwoWeekHigh: number | null;
   fiftyTwoWeekLow: number | null;
   avgVolume: number | null;
+  /** Fraction, price change only: 0.12 means +12% */
+  fiftyTwoWeekReturn: number | null;
   asOf: string | null;
 }
 
@@ -139,6 +142,54 @@ export const MAX_NEWS_STOCKS = 12;
 
 export const fetchStockNews = (tickers: string[]) =>
   get<NewsArticle[]>('/news/stocks', { symbols: tickers.join(',') });
+
+/** Dates on which a stock's options expire, soonest first. Empty if it has no options. */
+export const fetchExpirations = (ticker: string) =>
+  get<string[]>(`/options/expirations/${encodeURIComponent(ticker)}`);
+
+export interface ChainContract {
+  contract: string;
+  expiry: string;
+  strike: number;
+  /** Prices are per share; one contract covers 100 shares */
+  bid: number | null;
+  ask: number | null;
+  /** Negative for puts */
+  delta: number | null;
+  /** Fraction: 0.25 means 25% */
+  iv: number | null;
+}
+
+export interface OptionChainData {
+  underlyingPrice: number | null;
+  contracts: ChainContract[];
+  /** True if there were too many to send them all */
+  truncated: boolean;
+}
+
+export const fetchOptionChain = (ticker: string, type: OptionType, from: string, to: string) =>
+  get<OptionChainData>(`/options/chain/${encodeURIComponent(ticker)}`, { type, from, to });
+
+export interface OptionQuote {
+  contract: string;
+  price: number | null;
+  /** Close on the trading day before `tradingDay`, or null if it didn't trade that day */
+  previousClose: number | null;
+  tradingDay: string | null;
+}
+
+export const fetchOptionQuotes = (contracts: string[]) =>
+  get<OptionQuote[]>('/options/quotes', { contracts: contracts.join(',') });
+
+/** Throws an ApiError with a message to show if the contract doesn't exist. */
+export const checkContract = (contract: string) => get<{ contract: string }>(`/options/contracts/${contract}`);
+
+/** The server looks up P/E for at most this many stocks at once */
+export const MAX_PE_STOCKS = 50;
+
+/** P/E by ticker. Null means no earnings to compare with; a missing ticker means the lookup failed. */
+export const fetchPriceEarnings = (tickers: string[]) =>
+  get<Record<string, number | null>>('/pe', { symbols: tickers.join(',') });
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
