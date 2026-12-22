@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Settings from './Settings';
-import { TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star } from 'lucide-react';
+import { TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import MarketOverview from './MarketOverview';
 import News from './News';
 import ChatBot from './ChatBot';
@@ -14,6 +14,7 @@ import { APP_VERSION } from '../lib/version';
 import Wordmark from './Wordmark';
 import MarketStatus from './MarketStatus';
 import TickerTape from './TickerTape';
+import { useSidebarWidth, SIDEBAR_MAX, SIDEBAR_COLLAPSED } from '../lib/sidebarWidth';
 
 
 type View = 'market' | 'analysis' | 'portfolio' | 'news' | 'chat' | 'screener' | 'watchlist' | 'settings';
@@ -22,6 +23,9 @@ const Dashboard: React.FC = () => {
   const [selectedTicker, setSelectedTicker] = useState<string>('AAPL');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const sidebar = useSidebarWidth();
+  // On large screens a collapsed sidebar shows icons only; on phones it always opens full width
+  const hideWhenCollapsed = sidebar.collapsed ? 'lg:hidden' : '';
   const { signOut, user } = useAuth();
   const theme = useResolvedTheme();
 
@@ -106,22 +110,24 @@ const Dashboard: React.FC = () => {
       )}
 
       {/* Sidebar */}
-      <aside 
-  className={`
-    fixed lg:relative inset-y-0 left-0 z-40 bg-chrome
-    w-64 border-r border-white/10 flex flex-col
-    transform transition-transform duration-300 ease-in-out
-    ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-  `}
->
-        <div className="px-5 py-5 border-b border-white/10">
-          <h1>
+      <aside
+        style={{ '--sidebar-w': `${sidebar.width}px` } as React.CSSProperties}
+        className={`
+          fixed lg:relative inset-y-0 left-0 z-40 bg-chrome
+          w-64 lg:w-[var(--sidebar-w)] shrink-0 border-r border-white/10 flex flex-col
+          transform ease-in-out duration-300
+          ${sidebar.dragging ? 'transition-none' : 'transition-[transform,width]'}
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+        `}
+      >
+        <div className={`py-5 border-b border-white/10 overflow-hidden ${sidebar.collapsed ? 'px-5 lg:px-0 lg:flex lg:justify-center' : 'px-5'}`}>
+          <h1 className={sidebar.collapsed ? 'lg:[&>span>span:last-child]:hidden' : ''}>
             <Wordmark />
           </h1>
-          <p className="text-sm text-white/60 mt-2">Stock research</p>
+          <p className={`text-sm text-white/60 mt-2 ${hideWhenCollapsed}`}>Stock research</p>
         </div>
-        
-        <nav className="flex-1 px-3 py-4">
+
+        <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
           {navigationItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -131,38 +137,84 @@ const Dashboard: React.FC = () => {
                   setCurrentView(item.id);
                   setSidebarOpen(false); // Close sidebar on mobile when item clicked
                 }}
+                aria-label={item.label}
+                title={sidebar.collapsed ? item.label : undefined}
                 aria-current={currentView === item.id ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 mb-0.5 border-l-2 transition-colors ${
+                  sidebar.collapsed ? 'lg:justify-center lg:px-0' : ''
+                } ${
                   currentView === item.id
                     ? 'border-emerald-600 bg-white/5 text-white'
                     : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <Icon size={18} strokeWidth={1.75} />
-                <span className="flex-1 text-left">{item.label}</span>
-                <kbd className="font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5">{item.key}</kbd>
+                <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                <span className={`flex-1 text-left truncate ${hideWhenCollapsed}`}>{item.label}</span>
+                <kbd className={`font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5 ${hideWhenCollapsed}`}>{item.key}</kbd>
               </button>
             );
           })}
         </nav>
 
-       <div className="p-4 border-t border-white/10">
+        <div className={`border-t border-white/10 ${sidebar.collapsed ? 'p-4 lg:px-3' : 'p-4'}`}>
           <button
             onClick={() => {
               setCurrentView('settings');
               setSidebarOpen(false);
             }}
+            aria-label="Settings"
+            title={sidebar.collapsed ? 'Settings' : undefined}
             aria-current={currentView === 'settings' ? 'page' : undefined}
             className={`w-full flex items-center gap-3 px-3 py-2.5 border-l-2 transition-colors ${
+              sidebar.collapsed ? 'lg:justify-center lg:px-0' : ''
+            } ${
               currentView === 'settings'
                 ? 'border-emerald-600 bg-white/5 text-white'
                 : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <SettingsIcon size={18} strokeWidth={1.75} />
-            <span className="flex-1 text-left">Settings</span>
-            <kbd className="font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5">S</kbd>
+            <SettingsIcon size={18} strokeWidth={1.75} className="shrink-0" />
+            <span className={`flex-1 text-left truncate ${hideWhenCollapsed}`}>Settings</span>
+            <kbd className={`font-mono text-xs text-white/40 border border-white/15 rounded px-1.5 leading-5 ${hideWhenCollapsed}`}>S</kbd>
           </button>
+
+          {/* Collapse / expand (large screens only) */}
+          <button
+            onClick={sidebar.toggleCollapsed}
+            aria-label={sidebar.collapsed ? 'Expand menu' : 'Collapse menu'}
+            title={sidebar.collapsed ? 'Expand menu' : undefined}
+            className={`hidden lg:flex w-full items-center gap-3 py-2.5 mt-1 border-l-2 border-transparent text-white/60 hover:bg-white/5 hover:text-white transition-colors ${
+              sidebar.collapsed ? 'justify-center px-0' : 'px-3'
+            }`}
+          >
+            {sidebar.collapsed ? (
+              <PanelLeftOpen size={18} strokeWidth={1.75} className="shrink-0" />
+            ) : (
+              <PanelLeftClose size={18} strokeWidth={1.75} className="shrink-0" />
+            )}
+            <span className={`flex-1 text-left text-sm truncate ${hideWhenCollapsed}`}>Collapse menu</span>
+          </button>
+        </div>
+
+        {/* Drag handle to resize (large screens only). Double-click resets the width. */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize menu. Use the left and right arrow keys, or Enter to collapse."
+          aria-valuemin={SIDEBAR_COLLAPSED}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebar.width}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          onDoubleClick={sidebar.resetWidth}
+          {...sidebar.handleProps}
+          className="group hidden lg:block absolute top-0 -right-1.5 w-3 h-full cursor-col-resize z-10 touch-none focus:outline-none"
+        >
+          <div
+            className={`mx-auto h-full w-0.5 transition-colors ${
+              sidebar.dragging ? 'bg-emerald-600' : 'bg-transparent group-hover:bg-emerald-600/70 group-focus-visible:bg-emerald-600'
+            }`}
+          />
         </div>
       </aside>
 
