@@ -63,8 +63,8 @@ const ResetPassword: React.FC = () => {
 
   if (!validLink) {
     return (
-      <div className="min-h-screen panel-green flex items-center justify-center p-4">
-        <div className="sheet bg-black border border-white/10 rounded-xl p-8 max-w-md w-full text-center">
+      <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
+        <div className="sheet bg-black border border-white/10 rounded-xl p-5 sm:p-8 max-w-md w-full text-center">
           
           <h2 className="text-[1.9rem] leading-tight mb-2">This link is not valid</h2>
           <p className="text-white/75 mb-6">
@@ -77,8 +77,8 @@ const ResetPassword: React.FC = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen panel-green flex items-center justify-center p-4">
-        <div className="sheet bg-black border border-white/10 rounded-xl p-8 max-w-md w-full text-center">
+      <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
+        <div className="sheet bg-black border border-white/10 rounded-xl p-5 sm:p-8 max-w-md w-full text-center">
           
           <h2 className="text-[1.9rem] leading-tight mb-2">Your password has been reset</h2>
           <p className="text-white/75 mb-6">
@@ -90,7 +90,7 @@ const ResetPassword: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen panel-green flex items-center justify-center p-4">
+    <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -102,7 +102,7 @@ const ResetPassword: React.FC = () => {
         </div>
 
         {/* Reset Form */}
-        <div className="sheet bg-black rounded-xl p-8 border border-white/10">
+        <div className="sheet bg-black rounded-xl p-5 sm:p-8 border border-white/10">
           <h2 className="text-[1.9rem] leading-tight mb-6">Create a new password</h2>
 
           <form onSubmit={handleResetPassword} className="space-y-4">
@@ -123,7 +123,8 @@ const ResetPassword: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-white/70 hover:text-white transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

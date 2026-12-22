@@ -43,7 +43,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
     const err = quoteError as ApiError;
     const notFound = err.status === 404 || err.status === 400;
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md">
           <div className="section-label mb-2">{notFound ? 'Not found' : 'Data unavailable'}</div>
           <h2 className="text-[1.9rem] leading-tight mb-2">{ticker}</h2>
@@ -62,7 +62,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
 
   if (quoteLoading || (dataLoading && !historicalData)) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
           <p className="text-white/70">Loading {ticker}…</p>
@@ -73,7 +73,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
 
   if (!quote || quote.price == null) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md">
           <div className="section-label mb-2">No price available</div>
           <p className="text-white/75">
@@ -93,7 +93,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
     <div className="space-y-6">
       {/* Stock header */}
       <div className="bg-black rounded-xl border border-white/10">
-        <div className="flex flex-wrap items-start justify-between gap-4 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 p-4 md:p-6">
           <div>
             <div className="flex items-center gap-3">
               <h2 className="text-3xl font-medium">{ticker}</h2>
@@ -124,10 +124,10 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
         </div>
 
         {/* Key figures */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 border-t border-white/10">
+        <div className="md:grid md:grid-cols-3 lg:grid-cols-5 border-t border-white/10">
           {metrics.map((metric) => (
-            <div key={metric.label} className="px-6 py-4 border-r border-b lg:border-b-0 border-white/10 last:border-r-0">
-              <div className="section-label mb-1">{metric.label}</div>
+            <div key={metric.label} className="flex items-baseline justify-between md:block px-4 py-2.5 md:px-6 md:py-4 md:border-r border-b last:border-b-0 lg:border-b-0 border-white/10 md:last:border-r-0">
+              <div className="section-label md:mb-1">{metric.label}</div>
               <div className="text-lg">{metric.value}</div>
             </div>
           ))}
@@ -135,7 +135,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
 
         {/* 52-week range */}
         {rangePos != null && (
-          <div className="px-6 py-4 border-t border-white/10">
+          <div className="px-4 md:px-6 py-4 border-t border-white/10">
             <div className="flex items-center gap-4 text-sm">
               <span className="text-white/70 sm:w-20">{lo!.toFixed(2)}</span>
               <div className="relative flex-1 h-1.5 bg-white/10">
@@ -155,15 +155,15 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
 
       {/* Chart */}
       <div className="bg-black rounded-xl border border-white/10">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-6 py-4 border-b border-white/10">
           <h3 className="section-label">Price chart</h3>
-          <div className="flex border border-white/15 rounded-lg overflow-hidden text-sm" role="group" aria-label="Time range">
+          <div className="w-full md:w-auto grid grid-cols-8 md:flex border border-white/15 rounded-lg overflow-hidden text-sm" role="group" aria-label="Time range">
             {timeRanges.map((range) => (
               <button
                 key={range}
                 onClick={() => setTimeRange(range)}
                 aria-pressed={timeRange === range}
-                className={`px-3 py-1.5 border-r border-white/10 last:border-r-0 transition-colors ${
+                className={`px-0 md:px-3 py-2.5 md:py-1.5 border-r border-white/10 last:border-r-0 transition-colors ${
                   timeRange === range ? 'bg-emerald-700 text-onaccent' : 'text-white/70 hover:bg-white/5'
                 }`}
               >
@@ -172,7 +172,7 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
             ))}
           </div>
         </div>
-        <div className="p-6">
+        <div className="p-4 md:p-6">
           {historyError ? (
             <p className="text-white/75 py-12 text-center">{(historyError as ApiError).message}</p>
           ) : (

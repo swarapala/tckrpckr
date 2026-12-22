@@ -148,7 +148,7 @@ const Portfolio: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
           <p className="text-white/80">Loading your portfolio…</p>
@@ -189,31 +189,84 @@ const Portfolio: React.FC = () => {
 
       {/* Summary */}
       <div className="bg-black rounded-xl border border-white/10 grid grid-cols-1 md:grid-cols-3">
-        <div className="px-6 py-5 border-b md:border-b-0 md:border-r border-white/10">
-          <div className="section-label mb-1">Total value</div>
-          <div className="figure text-2xl">${fmt(totalValue)}</div>
+        <div className="px-4 py-3 flex items-baseline justify-between md:block md:px-6 md:py-5 border-b md:border-b-0 md:border-r border-white/10">
+          <div className="section-label md:mb-1">Total value</div>
+          <div className="figure text-xl md:text-2xl text-right md:text-left">${fmt(totalValue)}</div>
         </div>
-        <div className="px-6 py-5 border-b md:border-b-0 md:border-r border-white/10">
-          <div className="section-label mb-1">Total cost</div>
-          <div className="figure text-2xl">${fmt(totalCost)}</div>
+        <div className="px-4 py-3 flex items-baseline justify-between md:block md:px-6 md:py-5 border-b md:border-b-0 md:border-r border-white/10">
+          <div className="section-label md:mb-1">Total cost</div>
+          <div className="figure text-xl md:text-2xl text-right md:text-left">${fmt(totalCost)}</div>
         </div>
-        <div className="px-6 py-5">
-          <div className="section-label mb-1">Total gain / loss</div>
-          <div className={`figure text-2xl ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+        <div className="px-4 py-3 flex items-baseline justify-between md:block md:px-6 md:py-5">
+          <div className="section-label whitespace-nowrap md:mb-1">Total gain / loss</div>
+          <div className={`figure text-xl md:text-2xl text-right md:text-left ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
             {totalGainLoss >= 0 ? '+' : '−'}${fmt(Math.abs(totalGainLoss))}
-            <span className="text-base ml-2">({totalGainLossPercent >= 0 ? '+' : ''}{totalGainLossPercent.toFixed(2)}%)</span>
+            <span className="block xl:inline text-base xl:ml-2 whitespace-nowrap">({totalGainLossPercent >= 0 ? '+' : ''}{totalGainLossPercent.toFixed(2)}%)</span>
           </div>
         </div>
       </div>
 
       {/* Positions */}
       <div className="bg-black rounded-xl border border-white/10">
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+        <div className="px-4 md:px-6 py-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="section-label">Positions</h3>
           <span className="text-sm text-white/70">{positions.length} held</span>
         </div>
         {positions.length > 0 ? (
-          <div className="relative overflow-x-auto">
+          <>
+          {/* Phones and tablets: one block per position, since the table needs a wide screen */}
+          <ul className="xl:hidden divide-y divide-white/10">
+            {positions.map((position) => {
+              const price = position.currentPrice;
+              const value = price != null ? price * position.shares : null;
+              const cost = position.avgCost * position.shares;
+              const gain = value != null ? value - cost : null;
+              const gainPercent = gain != null && cost > 0 ? (gain / cost) * 100 : 0;
+              return (
+                <li key={position.id} className="p-4 md:px-6">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-lg font-semibold">{position.ticker}</span>
+                    <span className="figure text-xl">{value != null ? `$${fmt(value)}` : 'No price'}</span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 mt-0.5">
+                    <span className="text-sm text-white/70">{position.shares} shares</span>
+                    {gain != null && (
+                      <span className={`text-sm text-right ${gain >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        {gain >= 0 ? '+' : '−'}${fmt(Math.abs(gain))} ({gain >= 0 ? '+' : '−'}
+                        {Math.abs(gainPercent).toFixed(2)}%)
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-end justify-between gap-3 mt-2">
+                    <div className="text-sm text-white/70">
+                      <div>Price {price != null ? price.toFixed(2) : '—'}</div>
+                      <div>
+                        Avg cost {position.avgCost.toFixed(2)}
+                        {value != null && totalValue > 0 && `, ${((value / totalValue) * 100).toFixed(1)}% of total`}
+                      </div>
+                    </div>
+                    <div className="flex -mr-3 -mb-3">
+                      <button
+                        onClick={() => openEditModal(position)}
+                        aria-label={`Edit ${position.ticker}`}
+                        className="w-11 h-11 flex items-center justify-center"
+                      >
+                        <Edit2 size={17} className="text-white/70" />
+                      </button>
+                      <button
+                        onClick={() => handleDeletePosition(position.id!)}
+                        aria-label={`Delete ${position.ticker}`}
+                        className="w-11 h-11 flex items-center justify-center"
+                      >
+                        <Trash2 size={17} className="text-red-400" />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden xl:block relative overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="section-label text-right border-b border-white/10">
@@ -286,6 +339,7 @@ const Portfolio: React.FC = () => {
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <div className="px-6 py-12 text-center">
             <h3 className="text-xl font-semibold mb-2">Add your first position</h3>
@@ -304,7 +358,7 @@ const Portfolio: React.FC = () => {
       {/* Add/Edit Modal */}
       {(showAddModal || editingPosition) && (
         <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
+          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl">{editingPosition ? `Edit ${ticker}` : 'Add position'}</h3>
               <button

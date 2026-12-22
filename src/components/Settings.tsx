@@ -52,7 +52,7 @@ const Settings: React.FC = () => {
       </div>
 
       {/* Display */}
-      <section className="bg-black rounded-xl p-6 border border-white/10">
+      <section className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
         <h2 className="section-label mb-5">Display</h2>
 
         <h3 className="font-medium mb-1">Text size</h3>
@@ -91,16 +91,16 @@ const Settings: React.FC = () => {
       </section>
 
       {/* Account */}
-      <section className="bg-black rounded-xl p-6 border border-white/10">
+      <section className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
         <h2 className="section-label mb-3">Account</h2>
-        <div className="flex justify-between gap-4 py-2">
+        <div className="flex flex-wrap justify-between gap-x-4 py-2">
           <span className="text-white/75">Email</span>
-          <span>{user?.email}</span>
+          <span className="break-all">{user?.email}</span>
         </div>
       </section>
 
       {/* Data sources */}
-      <section className="bg-black rounded-xl p-6 border border-white/10">
+      <section className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
         <h2 className="section-label mb-3">Where the data comes from</h2>
         <ul className="divide-y divide-white/10">
           <li className="py-3">
@@ -124,7 +124,7 @@ const Settings: React.FC = () => {
       </section>
 
       {/* About */}
-      <section className="bg-black rounded-xl p-6 border border-white/10">
+      <section className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
         <h2 className="section-label mb-3">About strikewiz</h2>
         <div className="divide-y divide-white/10">
           <div className="flex justify-between py-2.5">

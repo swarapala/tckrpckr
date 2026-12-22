@@ -193,7 +193,7 @@ const Screener: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
           <p className="text-white/80">Loading stocks…</p>
@@ -205,7 +205,7 @@ const Screener: React.FC = () => {
   // Error state - if no stocks loaded
 if (!loading && stocks.length === 0) {
   return (
-    <div className="flex items-center justify-center h-full">
+    <div className="flex items-center justify-center min-h-[60vh]">
       <div className="bg-black border border-white/10 rounded-xl p-8 max-w-md text-center">
         <h2 className="text-[1.9rem] leading-tight mb-2">Stocks couldn't be loaded</h2>
         <p className="text-white/75 mb-6">
@@ -229,38 +229,38 @@ if (!loading && stocks.length === 0) {
         <div>
           <h2 className="text-[1.9rem] leading-tight">Screener</h2>
           <p className="text-white/75 mt-1">
-            <span className="text-white">{filteredAndSortedStocks.length}</span> large US companies · select a column heading to sort
+            <span className="text-white">{filteredAndSortedStocks.length}</span> large US companies<span className="hidden md:inline"> · select a column heading to sort</span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 md:flex gap-2 w-full md:w-auto">
           <button
             onClick={loadStocks}
-            className="flex items-center gap-2 border border-white/15 hover:bg-white/5 px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center justify-center gap-2 whitespace-nowrap border border-white/15 hover:bg-white/5 px-2 md:px-4 py-2.5 md:py-2 rounded-lg transition-colors"
           >
-            <RefreshCw size={16} />
+            <RefreshCw size={16} className="shrink-0 max-[359px]:hidden" />
             Refresh
           </button>
           <button
             onClick={() => setShowColumnPicker(!showColumnPicker)}
             aria-pressed={showColumnPicker}
-            className={`flex items-center gap-2 border px-4 py-2 rounded-lg transition-colors ${showColumnPicker ? 'border-emerald-600 bg-white/5' : 'border-white/15 hover:bg-white/5'}`}
+            className={`flex items-center justify-center gap-2 whitespace-nowrap border px-2 md:px-4 py-2.5 md:py-2 rounded-lg transition-colors ${showColumnPicker ? 'border-emerald-600 bg-white/5' : 'border-white/15 hover:bg-white/5'}`}
           >
-            <Eye size={16} />
+            <Eye size={16} className="shrink-0 max-[359px]:hidden" />
             Columns
           </button>
           <button
             onClick={exportToCSV}
-            className="flex items-center gap-2 bg-emerald-700 text-onaccent hover:bg-emerald-800 px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center justify-center gap-2 whitespace-nowrap bg-emerald-700 text-onaccent hover:bg-emerald-800 px-2 md:px-4 py-2.5 md:py-2 rounded-lg transition-colors"
           >
-            <Download size={16} />
-            Export CSV
+            <Download size={16} className="shrink-0 max-[359px]:hidden" />
+            <span>Export<span className="hidden md:inline"> CSV</span></span>
           </button>
         </div>
       </div>
 
       {/* Column Picker */}
       {showColumnPicker && (
-        <div className="bg-black rounded-xl p-6 border border-white/10">
+        <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
           <h3 className="section-label mb-4">Columns</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {Object.entries(
@@ -292,10 +292,10 @@ if (!loading && stocks.length === 0) {
       )}
 
       {/* Filters */}
-      <div className="bg-black rounded-xl p-6 border border-white/10">
+      <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
         <h3 className="section-label mb-4">Filters</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          <div>
+          <div className="col-span-2 md:col-span-1">
             <label className="block text-sm text-white/75 mb-2">Search</label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/75 pointer-events-none" size={16} />
@@ -333,7 +333,68 @@ if (!loading && stocks.length === 0) {
       </div>
 
       {/* Results */}
-      <div className="bg-black rounded-xl border border-white/10 overflow-hidden">
+      {/* Phones: a list with a sort menu, since the table is wider than the screen */}
+      <div className="md:hidden">
+        <div className="flex items-center gap-2 mb-3">
+          <label htmlFor="screener-sort" className="text-sm text-white/75 shrink-0">Sort by</label>
+          <select
+            id="screener-sort"
+            value={sortColumn}
+            onChange={(e) => {
+              setSortColumn(e.target.value as ColumnKey);
+              setSortDirection('asc');
+            }}
+            className="flex-1 min-w-0 border rounded-lg px-3 py-2.5"
+          >
+            {allColumns.map((col) => (
+              <option key={col.key} value={col.key}>{col.label}</option>
+            ))}
+          </select>
+          <button
+            onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
+            className="shrink-0 border border-white/30 rounded-lg px-3 py-2.5"
+          >
+            {sortColumn === 'ticker'
+              ? sortDirection === 'asc' ? 'A to Z' : 'Z to A'
+              : sortDirection === 'asc' ? 'Low first' : 'High first'}
+          </button>
+        </div>
+        <ul className="bg-black border border-white/10 divide-y divide-white/10">
+          {filteredAndSortedStocks.map((stock) => {
+            const extra = allColumns.filter(
+              (col) => visibleColumns.has(col.key) && !['ticker', 'price', 'changePercent'].includes(col.key)
+            );
+            return (
+              <li key={stock.ticker} className="px-4 py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-semibold">{stock.ticker}</span>
+                  <span>
+                    {stock.price.toFixed(2)}
+                    {stock.changePercent != null && (
+                      <span className={`inline-block min-w-[4.5rem] text-right text-sm ${stock.changePercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        {formatValue('changePercent', stock.changePercent)}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                {extra.length > 0 && (
+                  <dl className="mt-1 text-sm">
+                    {extra.map((col) => (
+                      <div key={col.key} className="flex justify-between gap-2">
+                        <dt className="text-white/70">{col.label}</dt>
+                        <dd>{formatValue(col.key, stock[col.key])}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {filteredAndSortedStocks.length === 0 && <p className="py-6 text-center text-white/75">No stocks match these filters.</p>}
+      </div>
+
+      <div className="hidden md:block bg-black rounded-xl border border-white/10 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="border-b border-white/10">

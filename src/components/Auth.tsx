@@ -75,7 +75,7 @@ const Auth: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen panel-green flex items-center justify-center p-4">
+    <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo and Title */}
         <div className="text-center mb-8">
@@ -87,14 +87,14 @@ const Auth: React.FC = () => {
         </div>
 
         {/* Login Card */}
-        <div className="sheet bg-black rounded-xl p-8 border border-white/10">
+        <div className="sheet bg-black rounded-xl p-5 sm:p-8 border border-white/10">
           <div className="flex border border-white/15 rounded-lg overflow-hidden mb-6" role="group" aria-label="Sign in or create an account">
             <button
               onClick={() => {
                 setIsLogin(true);
                 setError('');
               }}
-              className={`flex-1 py-2 px-4 font-medium transition-colors ${
+              className={`flex-1 py-2.5 px-2 sm:px-4 whitespace-nowrap font-medium transition-colors ${
                 isLogin
                   ? 'bg-emerald-700 text-onaccent'
                   : 'text-white/75 hover:bg-white/5'
@@ -107,7 +107,7 @@ const Auth: React.FC = () => {
                 setIsLogin(false);
                 setError('');
               }}
-              className={`flex-1 py-2 px-4 font-medium transition-colors ${
+              className={`flex-1 py-2.5 px-2 sm:px-4 whitespace-nowrap font-medium transition-colors ${
                 !isLogin
                   ? 'bg-emerald-700 text-onaccent'
                   : 'text-white/75 hover:bg-white/5'
@@ -165,7 +165,8 @@ const Auth: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-white/70 hover:text-white transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -189,7 +190,7 @@ const Auth: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowForgotPassword(true)}
-                  className="text-sm text-emerald-400 hover:underline"
+                  className="py-2 text-sm text-emerald-400 hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -244,7 +245,7 @@ const Auth: React.FC = () => {
       {/* Forgot Password Modal */}
       {showForgotPassword && (
         <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
-          <div className="sheet bg-black border border-white/15 rounded-xl p-8 max-w-md w-full">
+          <div className="sheet bg-black border border-white/15 rounded-xl p-5 sm:p-8 max-w-md w-full max-h-full overflow-y-auto">
             <h3 className="text-2xl mb-4">Reset your password</h3>
             
             {!resetSent ? (

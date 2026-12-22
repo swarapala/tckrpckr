@@ -102,6 +102,11 @@ select:focus {
   border-color: rgb(var(--c-fg) / 0.3);
 }
 
+/* Below 16px, iPhones zoom the whole page when a field is tapped */
+@media (max-width: 1023px) {
+  :is(input, textarea, select):not([type="checkbox"]) { font-size: max(16px, 1rem); }
+}
+
 /* Headings, the name and large figures share the display serif, which has one weight */
 h1, h2, h3, .wordmark, .figure {
   font-family: var(--font-display);

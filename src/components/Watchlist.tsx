@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, X, RefreshCw } from 'lucide-react';
 import { useQueries } from '@tanstack/react-query';
 import Sparkline from './Sparkline';
+import QuoteRow from './QuoteRow';
 import {
   getDefaultWatchlist,
   addToWatchlist,
@@ -105,7 +106,7 @@ const Watchlist: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
           <p className="text-white/80">Loading watchlist…</p>
@@ -147,7 +148,29 @@ const Watchlist: React.FC = () => {
         </div>
       )}
       {watchlist && watchlist.tickers.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <>
+        <div className="md:hidden bg-black border border-white/10">
+          {stockData.map((stock, i) => (
+            <QuoteRow
+              key={stock.ticker}
+              title={stock.ticker}
+              price={stock.price}
+              change={stock.change}
+              changePercent={stock.changePercent}
+              values={(intraday[i]?.data || []).map((p) => p.close)}
+              action={
+                <button
+                  onClick={() => handleRemoveTicker(stock.ticker)}
+                  aria-label={`Remove ${stock.ticker} from watchlist`}
+                  className="shrink-0 -mr-3 w-11 h-11 flex items-center justify-center text-white/70"
+                >
+                  <X size={18} />
+                </button>
+              }
+            />
+          ))}
+        </div>
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {stockData.map((stock, i) => {
             const up = (stock.change ?? 0) >= 0;
             return (
@@ -185,6 +208,7 @@ const Watchlist: React.FC = () => {
             );
           })}
         </div>
+        </>
       ) : (
         <div className="bg-black rounded-xl px-6 py-12 border border-white/10 text-center">
           <h3 className="text-xl font-semibold mb-2">Start your watchlist</h3>
@@ -202,7 +226,7 @@ const Watchlist: React.FC = () => {
       {/* Add Stock Modal */}
       {showAddModal && (
         <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
+          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl">Add to watchlist</h3>
               <button

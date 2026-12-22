@@ -2,6 +2,7 @@ import React from 'react';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { fetchQuotes, fetchMovers, fetchSectors, fetchStockData, ApiError } from '../services/api';
 import Sparkline from './Sparkline';
+import QuoteRow from './QuoteRow';
 
 const INDEX_FUNDS = [
   { name: 'S&P 500', symbol: 'SPY' },
@@ -59,7 +60,20 @@ const MarketOverview: React.FC = () => {
         </h2>
         {indicesQuery.error && <p className="text-white/75 mb-4">{errorText(indicesQuery.error)}</p>}
         <p className="text-white/75 mb-4">Tracked with the index funds shown (prices are per fund share).</p>
-        <div className="index-row bg-black border border-white/10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+        <div className="md:hidden bg-black border border-white/10">
+          {indices.map((index) => (
+            <QuoteRow
+              key={index.symbol}
+              title={index.name}
+              subtitle={index.symbol}
+              price={index.price}
+              change={index.change}
+              changePercent={index.changePercent}
+              values={index.spark}
+            />
+          ))}
+        </div>
+        <div className="hidden md:grid bg-black border border-white/10 md:grid-cols-2 lg:grid-cols-4">
           {indices.map((index) => (
             <div
               key={index.symbol}
@@ -88,7 +102,7 @@ const MarketOverview: React.FC = () => {
       {/* Top Movers */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gainers */}
-        <div className="bg-black rounded-xl p-6 border border-white/10">
+        <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
           <h3 className="section-label mb-3">
             Top gainers
           </h3>
@@ -105,9 +119,9 @@ const MarketOverview: React.FC = () => {
                 <div>
                   <div className="font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right flex items-baseline gap-4">
+                <div className="text-right md:flex items-baseline gap-4">
                   <div>{stock.price.toFixed(2)}</div>
-                  <div className="text-green-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
+                  <div className="text-green-400 text-sm md:text-base font-medium md:min-w-[11rem] text-right whitespace-nowrap">
                     +{stock.change.toFixed(2)} (+{stock.changePercent.toFixed(2)}%)
                   </div>
                 </div>
@@ -117,7 +131,7 @@ const MarketOverview: React.FC = () => {
         </div>
 
         {/* Losers */}
-        <div className="bg-black rounded-xl p-6 border border-white/10">
+        <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
           <h3 className="section-label mb-3">
             Top losers
           </h3>
@@ -134,9 +148,9 @@ const MarketOverview: React.FC = () => {
                 <div>
                   <div className="font-medium">{stock.symbol}</div>
                 </div>
-                <div className="text-right flex items-baseline gap-4">
+                <div className="text-right md:flex items-baseline gap-4">
                   <div>{stock.price.toFixed(2)}</div>
-                  <div className="text-red-400 font-medium min-w-[11rem] text-right whitespace-nowrap">
+                  <div className="text-red-400 text-sm md:text-base font-medium md:min-w-[11rem] text-right whitespace-nowrap">
                     {stock.change.toFixed(2)} ({stock.changePercent.toFixed(2)}%)
                   </div>
                 </div>
@@ -147,7 +161,7 @@ const MarketOverview: React.FC = () => {
       </div>
 
       {/* Sector Performance */}
-      <div className="bg-black rounded-xl p-6 border border-white/10">
+      <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
         <h3 className="section-label mb-3">
           Sector performance
         </h3>
