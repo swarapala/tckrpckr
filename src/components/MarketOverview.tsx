@@ -99,12 +99,12 @@ const MarketOverview: React.FC = () => {
         </div>
       </div>
 
-      {/* Top Movers */}
+      {/* Top Movers. The server leaves out stocks under $5 and warrants. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gainers */}
         <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
           <h3 className="section-label mb-3">
-            Top gainers
+            Top gainers <span className="text-sm text-white/70">over $5</span>
           </h3>
           <div>
             {moversQuery.error && <p className="text-white/75">{errorText(moversQuery.error)}</p>}
@@ -133,7 +133,7 @@ const MarketOverview: React.FC = () => {
         {/* Losers */}
         <div className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
           <h3 className="section-label mb-3">
-            Top losers
+            Top losers <span className="text-sm text-white/70">over $5</span>
           </h3>
           <div>
             {moversQuery.error && <p className="text-white/75">{errorText(moversQuery.error)}</p>}

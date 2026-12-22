@@ -26,8 +26,16 @@ function trimAssets(assets) {
     }));
 }
 
+/** So "coca cola" finds Coca-Cola and "mcdonalds" finds McDonald's */
+const plainName = (text) =>
+  text
+    .toUpperCase()
+    .replace(/['’.]/g, '')
+    .replace(/[^A-Z0-9&]+/g, ' ')
+    .trim();
+
 function score(asset, q, symbolQuery) {
-  const name = asset.name.toUpperCase();
+  const name = plainName(asset.name);
   let s;
   if (asset.symbol === symbolQuery) return 0;
   if (symbolQuery && asset.symbol.startsWith(symbolQuery)) s = 2;
@@ -41,9 +49,10 @@ function score(asset, q, symbolQuery) {
 
 /** Best matches for what has been typed so far, by ticker or company name. */
 function searchSymbols(assets, query, limit = 6) {
-  const q = String(query || '').trim().toUpperCase().slice(0, 40);
+  const typed = String(query || '').trim().toUpperCase().slice(0, 40);
+  const q = plainName(typed);
   if (!q) return [];
-  const symbolQuery = /^[A-Z./-]+$/.test(q) ? q.replace(/[-/]/, '.') : null;
+  const symbolQuery = /^[A-Z./-]+$/.test(typed) ? typed.replace(/[-/]/, '.') : null;
   const hits = [];
   for (const asset of assets) {
     const s = score(asset, q, symbolQuery);
