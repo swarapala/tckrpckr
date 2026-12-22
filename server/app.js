@@ -5,7 +5,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
-const { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary } = require('./company');
+const { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources } = require('./company');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -849,6 +849,14 @@ app.get('/api/company/:ticker', async (req, res) => {
   }
 });
 
+// Searching directly, instead of from code Claude runs, is what makes answers name the pages they use
+const webSearch = (maxUses) => ({
+  type: 'web_search_20260318',
+  name: 'web_search',
+  max_uses: maxUses,
+  allowed_callers: ['direct'],
+});
+
 const SUMMARY_TTL = 12 * 60 * 60 * 1000;
 
 async function writeSummary(ticker) {
@@ -876,7 +884,7 @@ async function writeSummary(ticker) {
       output_config: { effort: 'medium' },
       system: SUMMARY_SYSTEM,
       messages,
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }],
+      tools: [webSearch(3)],
     });
     content.push(...response.content);
     if (response.stop_reason !== 'pause_turn') break;
@@ -950,21 +958,21 @@ app.post(
 - Present balanced analysis: the case for, the case against, and the key risks.
 - You provide education and research, not personalized financial advice. Do not tell the user to buy or sell a specific security; help them understand the factors so they can decide.`,
         messages: [...cleanHistory(req.body.history), { role: 'user', content: message }],
-        tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }],
+        tools: [webSearch(5)],
       });
 
       if (response.stop_reason === 'refusal') {
         return res.json({ response: "I can't help with that request. Try asking about a company, a market trend, or an investing concept." });
       }
 
-      const finalText = response.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('');
-
+      const finalText = answerText(response.content);
+      const sources = citedSources(response.content)
+        .map(({ url, title }) => `- [${title.replace(/[[\]\\]/g, '')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`)
+        .join('\n');
       res.json({
         response:
-          finalText || "I couldn't put together a complete answer. Please try rephrasing your question.",
+          (finalText && sources ? `${finalText}\n\n**Sources**\n\n${sources}` : finalText) ||
+          "I couldn't put together a complete answer. Please try rephrasing your question.",
       });
     } catch (error) {
       if (error instanceof Anthropic.RateLimitError) {

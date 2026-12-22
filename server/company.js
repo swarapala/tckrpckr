@@ -80,20 +80,31 @@ function summaryRequest({ ticker, name, price, company, news = [], today }) {
   ].join('\n\n');
 }
 
-/** Joins the answer's text, drops anything written before the first heading and lists the pages it cites. */
-function readSummary(content) {
-  const blocks = content.filter((b) => b.type === 'text');
-  const text = blocks.map((b) => b.text).join('');
-  const start = text.search(/^## /m);
-  if (start < 0) return null;
+/** Joins an answer's text, keeping what was written before and after a search in separate paragraphs. */
+function answerText(content) {
+  return content
+    .map((b, i) => (b.type !== 'text' ? '' : i > 0 && content[i - 1].type !== 'text' ? `\n\n${b.text}` : b.text))
+    .join('')
+    .trim();
+}
 
+/** The web pages an answer cites, each listed once. */
+function citedSources(content) {
   const sources = new Map();
-  for (const citation of blocks.flatMap((b) => b.citations || [])) {
+  for (const citation of content.flatMap((b) => (b.type === 'text' && b.citations) || [])) {
     if (/^https?:\/\//.test(citation.url || '') && !sources.has(citation.url)) {
       sources.set(citation.url, { url: citation.url, title: citation.title || new URL(citation.url).hostname });
     }
   }
-  return { text: text.slice(start).trim(), sources: [...sources.values()].slice(0, 8) };
+  return [...sources.values()].slice(0, 8);
 }
 
-module.exports = { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary };
+/** Joins the answer's text, drops anything written before the first heading and lists the pages it cites. */
+function readSummary(content) {
+  const text = answerText(content);
+  const start = text.search(/^## /m);
+  if (start < 0) return null;
+  return { text: text.slice(start).trim(), sources: citedSources(content) };
+}
+
+module.exports = { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources };
