@@ -5,7 +5,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
-const { shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary } = require('./company');
+const { shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources } = require('./company');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -431,11 +431,14 @@ app.get('/api/historical/:ticker', async (req, res) => {
   }
 });
 
-// Biggest gainers and losers today
+// Biggest gainers and losers today. Penny stocks and warrants swing wildly on a few trades, so they're left out.
+const MIN_MOVER_PRICE = 5;
+const WARRANT_RE = /^[A-Z]{4}[WRU]$|\.(WS|W|U|R|RT)$/; // How Nasdaq and the NYSE mark warrants, rights and units
+
 app.get('/api/market/movers', async (req, res) => {
   try {
     const data = await cached('movers', 5 * 60 * 1000, async () => {
-      const response = await fetch('https://data.alpaca.markets/v1beta1/screener/stocks/movers?top=10', {
+      const response = await fetch('https://data.alpaca.markets/v1beta1/screener/stocks/movers?top=50', {
         headers: {
           'APCA-API-KEY-ID': process.env.ALPACA_API_KEY,
           'APCA-API-SECRET-KEY': process.env.ALPACA_SECRET_KEY,
@@ -443,15 +446,19 @@ app.get('/api/market/movers', async (req, res) => {
       });
       if (!response.ok) throw new Error(`Alpaca movers error: ${response.status}`);
       const body = await response.json();
-      const map = (m) => ({
-        symbol: m.symbol,
-        price: m.price,
-        change: m.change,
-        changePercent: m.percent_change, // already a percentage, e.g. 5.4
-      });
+      const pick = (list) =>
+        (list || [])
+          .filter((m) => m.price >= MIN_MOVER_PRICE && parseTicker(m.symbol) && !WARRANT_RE.test(m.symbol))
+          .slice(0, 10)
+          .map((m) => ({
+            symbol: m.symbol,
+            price: m.price,
+            change: m.change,
+            changePercent: m.percent_change, // already a percentage, e.g. 5.4
+          }));
       return {
-        gainers: (body.gainers || []).map(map),
-        losers: (body.losers || []).map(map),
+        gainers: pick(body.gainers),
+        losers: pick(body.losers),
         lastUpdated: body.last_updated || null,
       };
     });
@@ -731,6 +738,8 @@ async function finnhub(path, params) {
 const marketDate = (daysFromNow = 0) =>
   new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
+const lettersOnly = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
 async function finnhubNews(path, params) {
   const articles = await finnhub(path, params);
   return articles.slice(0, 20).map((article) => ({
@@ -740,9 +749,16 @@ async function finnhubNews(path, params) {
     url: article.url,
     image: article.image,
     publishedAt: article.datetime * 1000,
-    summary: article.summary,
+    // Some sources only repeat the headline here
+    summary: lettersOnly(article.headline).startsWith(lettersOnly(article.summary)) ? '' : article.summary,
   }));
 }
+
+/** The past week's articles about one stock, newest first. */
+const getStockNews = (symbol) =>
+  cached(`news:stock:${symbol}`, 15 * 60 * 1000, () =>
+    finnhubNews('company-news', { symbol, from: marketDate(-7), to: marketDate() })
+  );
 
 // News about particular stocks: /api/news/stocks?symbols=AAPL,KO
 app.get('/api/news/stocks', async (req, res) => {
@@ -756,14 +772,7 @@ app.get('/api/news/stocks', async (req, res) => {
     return res.status(500).json({ error: 'News is not configured on the server.' });
   }
 
-  const day = (daysAgo) => new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const results = await Promise.allSettled(
-    symbols.map((symbol) =>
-      cached(`news:stock:${symbol}`, 15 * 60 * 1000, () =>
-        finnhubNews('company-news', { symbol, from: day(7), to: day(0) })
-      )
-    )
-  );
+  const results = await Promise.allSettled(symbols.map(getStockNews));
   const failed = results.filter((r) => r.status === 'rejected');
   if (failed.length) console.error(`Stock news: ${failed.length} of ${symbols.length} failed:`, failed[0].reason);
   if (failed.length === symbols.length) {
@@ -903,18 +912,27 @@ app.get('/api/company/:ticker', async (req, res) => {
   }
 });
 
+// Searching directly, instead of from code Claude runs, is what makes answers name the pages they use
+const webSearch = (maxUses) => ({
+  type: 'web_search_20260318',
+  name: 'web_search',
+  max_uses: maxUses,
+  allowed_callers: ['direct'],
+});
+
 const SUMMARY_TTL = 12 * 60 * 60 * 1000;
 
 async function writeSummary(ticker) {
-  const [asset, snaps, company] = await Promise.all([
+  const [asset, snaps, company, news] = await Promise.all([
     getAssetInfo(ticker),
     getSnapshots([ticker]),
     getCompany(ticker).catch(() => null), // the summary can still be written from its searches
+    getStockNews(ticker).catch(() => []),
   ]);
   if (!asset) return null;
   const quote = quoteFromSnapshot(ticker, snaps.get(ticker));
   const messages = [
-    { role: 'user', content: summaryRequest({ ticker, name: asset.name, price: quote.price, company, today: marketDate() }) },
+    { role: 'user', content: summaryRequest({ ticker, name: asset.name, price: quote.price, company, news, today: marketDate() }) },
   ];
 
   const content = [];
@@ -926,10 +944,10 @@ async function writeSummary(ticker) {
       max_tokens: 8000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'low' },
+      output_config: { effort: 'medium' },
       system: SUMMARY_SYSTEM,
       messages,
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3 }],
+      tools: [webSearch(3)],
     });
     content.push(...response.content);
     if (response.stop_reason !== 'pause_turn') break;
@@ -1003,21 +1021,21 @@ app.post(
 - Present balanced analysis: the case for, the case against, and the key risks.
 - You provide education and research, not personalized financial advice. Do not tell the user to buy or sell a specific security; help them understand the factors so they can decide.`,
         messages: [...cleanHistory(req.body.history), { role: 'user', content: message }],
-        tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }],
+        tools: [webSearch(5)],
       });
 
       if (response.stop_reason === 'refusal') {
         return res.json({ response: "I can't help with that request. Try asking about a company, a market trend, or an investing concept." });
       }
 
-      const finalText = response.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('');
-
+      const finalText = answerText(response.content);
+      const sources = citedSources(response.content)
+        .map(({ url, title }) => `- [${title.replace(/[[\]\\]/g, '')}](<${url.replace(/[<>\s]/g, encodeURIComponent)}>)`)
+        .join('\n');
       res.json({
         response:
-          finalText || "I couldn't put together a complete answer. Please try rephrasing your question.",
+          (finalText && sources ? `${finalText}\n\n**Sources**\n\n${sources}` : finalText) ||
+          "I couldn't put together a complete answer. Please try rephrasing your question.",
       });
     } catch (error) {
       if (error instanceof Anthropic.RateLimitError) {

@@ -104,6 +104,9 @@ const OptionChain: React.FC<OptionChainProps> = ({ ticker, filters, onFilters, o
     return { ...c, days, premium, rate, yearly: rate != null ? annualized(rate, days) : null };
   });
 
+  // Alpaca leaves these out for some stocks, such as BRK.B, and on the day options expire
+  const noDeltas = rows.length > 0 && rows.every((r) => r.delta == null);
+
   const limit = (text: string) => (text.trim() === '' || Number.isNaN(Number(text)) ? null : Number(text));
   const minDelta = limit(filters.minDelta);
   const maxDelta = limit(filters.maxDelta);
@@ -241,7 +244,9 @@ const OptionChain: React.FC<OptionChainProps> = ({ ticker, filters, onFilters, o
         <p className="text-white/75">{ticker} has no current price, so returns can't be worked out.</p>
       ) : matching.length === 0 ? (
         <p className="text-white/75">
-          {rows.length ? 'No options match these filters.' : `No ${type}s are listed for ${usingRange ? 'these dates' : 'this date'}.`}
+          {noDeltas && (minDelta != null || maxDelta != null)
+            ? `Delta isn't available for these ${ticker} options. Clear the delta filter to see them.`
+            : rows.length ? 'No options match these filters.' : `No ${type}s are listed for ${usingRange ? 'these dates' : 'this date'}.`}
         </p>
       ) : (
         <>
@@ -253,6 +258,7 @@ const OptionChain: React.FC<OptionChainProps> = ({ ticker, filters, onFilters, o
                 : 'Return is what you receive ÷ the value of the 100 shares you own.'
               : `Cost % is what you pay ÷ ${type === 'put' ? 'the strike price' : 'the share price'} for 100 shares.`}{' '}
             Shaded options are in the money.
+            {noDeltas && " Delta and IV aren't available for these options."}
           </p>
 
           {wide ? (

@@ -281,9 +281,9 @@ const Portfolio: React.FC = () => {
           <div className="section-label md:mb-1">Total cost</div>
           <div className="figure text-xl md:text-2xl text-right md:text-left">${fmt(totalCost)}</div>
         </div>
-        <div className="px-4 py-3 flex items-baseline justify-between md:block md:px-6 md:py-5">
+        <div className="px-4 py-3 flex flex-wrap items-baseline justify-between gap-x-3 md:block md:px-6 md:py-5">
           <div className="section-label whitespace-nowrap md:mb-1">Total gain / loss</div>
-          <div className={`figure text-xl md:text-2xl text-right md:text-left ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+          <div className={`figure text-xl md:text-2xl ml-auto text-right md:text-left ${totalGainLoss >= 0 ? 'text-green-400' : 'text-red-400'}`}>
             {totalGainLoss >= 0 ? '+' : '−'}${fmt(Math.abs(totalGainLoss))}
             <span className="block xl:inline text-base xl:ml-2 whitespace-nowrap">({totalGainLossPercent >= 0 ? '+' : ''}{totalGainLossPercent.toFixed(2)}%)</span>
           </div>
