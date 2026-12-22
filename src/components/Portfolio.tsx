@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, X } from 'lucide-react';
-import { fetchStockQuote, fetchQuotes, ApiError } from '../services/api';
+import TickerInput, { keepFocusOnButtons } from './TickerInput';
+import { fetchQuotes, checkTicker, ApiError } from '../services/api';
 import {
+  combineLots,
+  mergePositions,
   getDefaultPortfolio,
   getPositions,
   addPosition as addPositionDB,
@@ -22,21 +25,28 @@ const Portfolio: React.FC = () => {
   const [ticker, setTicker] = useState('');
   const [shares, setShares] = useState('');
   const [avgCost, setAvgCost] = useState('');
+  const [tickerError, setTickerError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [combineError, setCombineError] = useState<string | null>(null);
 
   // Load portfolio and positions
   useEffect(() => {
     loadPortfolio();
   }, []);
 
-  const loadPortfolio = async () => {
-    setLoading(true);
+  const loadPortfolio = async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     const portfolio = await getDefaultPortfolio();
     
     if (portfolio) {
       setPortfolioId(portfolio.id);
       const loadedPositions = await getPositions(portfolio.id);
-      setPositions(loadedPositions);
-      
+      // Keep the prices already on screen until new ones arrive
+      setPositions((prev) =>
+        loadedPositions.map((p) => ({ ...p, currentPrice: prev.find((old) => old.ticker === p.ticker)?.currentPrice }))
+      );
+
       // Fetch current prices in one request
       if (loadedPositions.length > 0) {
         try {
@@ -57,12 +67,21 @@ const Portfolio: React.FC = () => {
     setLoading(false);
   };
 
+  const closeModal = () => {
+    setShowAddModal(false);
+    setEditingPosition(null);
+    setTicker('');
+    setShares('');
+    setAvgCost('');
+    setTickerError(null);
+    setSaveError(null);
+  };
+
   // Close modal on Esc key
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setShowAddModal(false);
-        setEditingPosition(null);
+        closeModal();
       }
     };
 
@@ -72,55 +91,81 @@ const Portfolio: React.FC = () => {
     }
   }, [showAddModal, editingPosition]);
 
-  const handleAddPosition = async () => {
-    if (!portfolioId) return;
-    
-    const newPosition = await addPositionDB(
-      portfolioId,
-      ticker,
-      parseFloat(shares),
-      parseFloat(avgCost)
-    );
+  // Shares can't be zero or negative; cost can be zero (gifted or spun-off shares)
+  const amountsValid = parseFloat(shares) > 0 && parseFloat(avgCost) >= 0;
+  const saveFailed = "Your position couldn't be saved. Please try again.";
 
-    if (newPosition) {
-      // Fetch current price
-      try {
-        const quote = await fetchStockQuote(ticker);
-        newPosition.currentPrice = quote.price ?? undefined;
-      } catch (error) {
-        // Position is saved; it just shows "—" until a price is available
+  // BRK-B and BRK/B are other ways to write BRK.B
+  const sameTicker = (saved: string, typed: string) =>
+    saved.toUpperCase() === typed.trim().toUpperCase().replace(/[-/]/, '.');
+
+  // Positions that the one in the dialog will be combined with when it's saved.
+  // Editing only the amounts of a position leaves other lines of the same stock alone.
+  const tickerChanged = !editingPosition || !sameTicker(editingPosition.ticker, ticker);
+  const mergeWith = tickerChanged
+    ? positions.filter((p) => p.id !== editingPosition?.id && sameTicker(p.ticker, ticker))
+    : [];
+  const combined = combineLots([{ shares: parseFloat(shares), avgCost: parseFloat(avgCost) }, ...mergeWith]);
+
+  const handleSave = async () => {
+    if (saving || !ticker.trim() || !amountsValid) return;
+    setTickerError(null);
+    setSaveError(null);
+    if (!portfolioId) {
+      setSaveError(saveFailed);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // Only real tickers are saved
+      let symbol = editingPosition?.ticker ?? '';
+      if (tickerChanged) {
+        try {
+          symbol = (await checkTicker(ticker)).symbol;
+        } catch (error) {
+          setTickerError((error as ApiError).message);
+          return;
+        }
       }
 
-      setPositions([...positions, newPosition]);
-      setShowAddModal(false);
-      setTicker('');
-      setShares('');
-      setAvgCost('');
+      let ok: boolean;
+      if (mergeWith.length > 0) {
+        const [keep, ...merged] = editingPosition ? [editingPosition, ...mergeWith] : mergeWith;
+        ok = await mergePositions(keep, { ticker: symbol, ...combined }, merged);
+      } else if (editingPosition) {
+        ok = await updatePositionDB(editingPosition.id!, parseFloat(shares), parseFloat(avgCost), symbol);
+      } else {
+        ok = !!(await addPositionDB(portfolioId, symbol, parseFloat(shares), parseFloat(avgCost)));
+      }
+
+      if (!ok) {
+        setSaveError(saveFailed);
+        return;
+      }
+      await loadPortfolio(false);
+      closeModal();
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleEditPosition = async () => {
-    if (!editingPosition?.id) return;
+  // Tickers listed more than once, from before positions were combined on saving
+  const duplicates = [...new Set(positions.map((p) => p.ticker))]
+    .map((symbol) => ({ symbol, lots: positions.filter((p) => p.ticker === symbol) }))
+    .filter((d) => d.lots.length > 1);
 
-    const success = await updatePositionDB(
-      editingPosition.id,
-      parseFloat(shares),
-      parseFloat(avgCost)
-    );
-
-    if (success) {
-      setPositions(
-        positions.map((p) =>
-          p.id === editingPosition.id
-            ? { ...p, shares: parseFloat(shares), avgCost: parseFloat(avgCost) }
-            : p
-        )
-      );
-      setEditingPosition(null);
-      setTicker('');
-      setShares('');
-      setAvgCost('');
+  const handleCombine = async (symbol: string, lots: Position[]) => {
+    if (saving) return;
+    setSaving(true);
+    setCombineError(null);
+    const [keep, ...merged] = lots;
+    if (await mergePositions(keep, { ticker: symbol, ...combineLots(lots) }, merged)) {
+      await loadPortfolio(false);
+    } else {
+      setCombineError(`Your ${symbol} positions couldn't be combined. Please try again.`);
     }
+    setSaving(false);
   };
 
   const handleDeletePosition = async (id: string) => {
@@ -186,6 +231,31 @@ const Portfolio: React.FC = () => {
           {unpricedCount} position{unpricedCount > 1 ? 's have' : ' has'} no current price and {unpricedCount > 1 ? 'are' : 'is'} left out of the totals.
         </p>
       )}
+
+      {duplicates.map(({ symbol, lots }) => {
+        const total = combineLots(lots);
+        return (
+          <div key={symbol} className="border border-white/15 p-4 flex items-center justify-between gap-4">
+            <div>
+              <p>
+                <span className="font-semibold">{symbol}</span> is listed {lots.length} times
+              </p>
+              <p className="text-sm text-white/75">
+                Together: {total.shares} shares, average cost ${fmt(total.avgCost)}
+              </p>
+            </div>
+            <button
+              onClick={() => handleCombine(symbol, lots)}
+              disabled={saving}
+              aria-label={`Combine ${symbol} positions`}
+              className="shrink-0 border border-white/30 hover:bg-white/5 px-4 py-2 rounded-lg transition-colors disabled:opacity-60"
+            >
+              Combine
+            </button>
+          </div>
+        );
+      })}
+      {combineError && <p role="alert" className="text-red-400">{combineError}</p>}
 
       {/* Summary */}
       <div className="bg-black rounded-xl border border-white/10 grid grid-cols-1 md:grid-cols-3">
@@ -357,18 +427,13 @@ const Portfolio: React.FC = () => {
 
       {/* Add/Edit Modal */}
       {(showAddModal || editingPosition) && (
-        <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
+        <div onMouseDown={keepFocusOnButtons} className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
           <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl">{editingPosition ? `Edit ${ticker}` : 'Add position'}</h3>
+              <h3 className="text-xl">{editingPosition ? `Edit ${editingPosition.ticker}` : 'Add position'}</h3>
               <button
-                onClick={() => {
-                  setShowAddModal(false);
-                  setEditingPosition(null);
-                  setTicker('');
-                  setShares('');
-                  setAvgCost('');
-                }}
+                onClick={closeModal}
+                aria-label="Close"
                 className="p-2 hover:bg-white/10 rounded-lg transition-colors"
               >
                 <X size={20} />
@@ -376,17 +441,16 @@ const Portfolio: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Ticker</label>
-                <input
-                  type="text"
-                  value={ticker}
-                  onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                  disabled={!!editingPosition}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-2 focus:outline-none focus:border-emerald-600 disabled:opacity-50 uppercase"
-                  placeholder="AAPL"
-                />
-              </div>
+              <TickerInput
+                value={ticker}
+                onChange={(value) => {
+                  setTicker(value);
+                  setTickerError(null);
+                }}
+                error={tickerError}
+                onEnter={handleSave}
+                autoFocus={!editingPosition}
+              />
 
               <div>
                 <label className="block text-sm font-medium mb-2">Shares</label>
@@ -412,25 +476,30 @@ const Portfolio: React.FC = () => {
                 />
               </div>
 
+              {mergeWith.length > 0 && (
+                <p className="text-sm border border-white/15 p-3" aria-live="polite">
+                  You already hold {combineLots(mergeWith).shares} shares of {mergeWith[0].ticker}.
+                  {amountsValid
+                    ? ` Saving makes it one position: ${combined.shares} shares, average cost $${fmt(combined.avgCost)}.`
+                    : ' These will be added to that position.'}
+                </p>
+              )}
+
+              {saveError && <p role="alert" className="text-sm text-red-400">{saveError}</p>}
+
               <div className="flex gap-3 pt-4">
                 <button
-                  onClick={() => {
-                    setShowAddModal(false);
-                    setEditingPosition(null);
-                    setTicker('');
-                    setShares('');
-                    setAvgCost('');
-                  }}
+                  onClick={closeModal}
                   className="flex-1 border border-white/15 hover:bg-white/5 py-2 rounded-lg transition-colors"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={editingPosition ? handleEditPosition : handleAddPosition}
-                  disabled={!ticker || !shares || !avgCost}
+                  onClick={handleSave}
+                  disabled={saving || !ticker.trim() || !amountsValid}
                   className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
                 >
-                  {editingPosition ? 'Save changes' : 'Add position'}
+                  {saving ? 'Saving…' : editingPosition ? 'Save changes' : 'Add position'}
                 </button>
               </div>
             </div>
