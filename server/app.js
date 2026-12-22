@@ -23,7 +23,7 @@ const app = express();
 // Middleware
 // ---------------------------------------------------------------------------
 
-// ALLOWED_ORIGINS: comma-separated list (e.g. "https://tckrpckr.vercel.app,http://localhost:5173").
+// ALLOWED_ORIGINS: comma-separated list (e.g. "https://strikewiz.com,http://localhost:5173").
 // Unset = allow any origin (every /api route still requires a logged-in user).
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
