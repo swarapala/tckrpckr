@@ -7,7 +7,13 @@ const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? va
  * Combines Finnhub's profile, metric and earnings calendar answers. Returns null when there is
  * nothing to show, which is normal for funds.
  */
-function shapeCompany({ profile, metric, calendar }, today) {
+function shapeCompany(answers, today) {
+  const company = readFigures(answers, today);
+  const known = [company.industry, company.marketCap, company.pe, company.eps, company.nextEarnings];
+  return known.some((v) => v != null) ? company : null;
+}
+
+function readFigures({ profile, metric, calendar }, today) {
   const p = profile || {};
   const m = metric?.metric || {};
   const next = (calendar?.earningsCalendar || [])
@@ -18,7 +24,7 @@ function shapeCompany({ profile, metric, calendar }, today) {
   const inDollars = !p.currency || p.currency === 'USD';
   const dollars = (value) => (inDollars ? num(value) : null);
 
-  const company = {
+  return {
     industry: p.finnhubIndustry || null,
     website: /^https?:\/\//.test(p.weburl || '') ? p.weburl : null,
     currency: p.currency || null,
@@ -29,8 +35,6 @@ function shapeCompany({ profile, metric, calendar }, today) {
     beta: num(m.beta),
     nextEarnings: next ? { date: next.date, when: { bmo: 'before', amc: 'after' }[next.hour] || null } : null,
   };
-  const known = [company.industry, company.marketCap, company.pe, company.eps, company.nextEarnings];
-  return known.some((v) => v != null) ? company : null;
 }
 
 const SUMMARY_SYSTEM = `You write short, factual stock summaries for older individual investors.
@@ -107,4 +111,4 @@ function readSummary(content) {
   return { text: text.slice(start).trim(), sources: citedSources(content) };
 }
 
-module.exports = { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources };
+module.exports = { shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources };

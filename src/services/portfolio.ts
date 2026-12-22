@@ -57,6 +57,26 @@ export const getPositions = async (portfolioId: string): Promise<Position[]> => 
   }));
 };
 
+/** Adds several positions at once. Either all of them are saved or none. */
+export const addPositions = async (
+  portfolioId: string,
+  positions: { ticker: string; shares: number; avgCost: number }[]
+): Promise<boolean> => {
+  const { error } = await supabase.from('positions').insert(
+    positions.map((p) => ({
+      portfolio_id: portfolioId,
+      ticker: p.ticker,
+      shares: p.shares,
+      avg_cost: p.avgCost,
+    }))
+  );
+  if (error) {
+    console.error('Error adding positions:', error);
+    return false;
+  }
+  return true;
+};
+
 // Add a new position
 export const addPosition = async (
   portfolioId: string,

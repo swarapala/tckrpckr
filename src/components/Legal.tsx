@@ -113,6 +113,10 @@ export const Privacy: React.FC = () => (
       <ul className="list-disc ml-5 space-y-1">
         <li>Your name, your email address and an encrypted form of your password.</li>
         <li>The positions, options and watchlist you enter.</li>
+        <li>
+          The ticker, shares and cost of positions you import. The file itself is read in your browser and isn't kept or
+          sent to us.
+        </li>
         <li>How many research assistant questions you've asked in the past hour, to keep to the limit.</li>
         <li>Your text size, color theme, menu width and sign-in, kept in your own browser.</li>
       </ul>

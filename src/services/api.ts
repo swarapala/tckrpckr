@@ -112,6 +112,16 @@ export const searchSymbols = (query: string) => get<SymbolMatch[]>('/symbols', {
 /** Looks up one ticker exactly. Throws an ApiError with a message to show if it doesn't exist. */
 export const checkTicker = (ticker: string) => get<SymbolMatch>(`/symbols/${encodeURIComponent(ticker.trim())}`);
 
+/** The real US stocks and funds among these tickers, each with our spelling of it: BRKB is BRK.B */
+export const checkTickers = async (tickers: string[]): Promise<Record<string, string>> => {
+  try {
+    const response = await client.post<{ known: Record<string, string> }>('/symbols/check', { symbols: tickers });
+    return response.data.known;
+  } catch (error) {
+    throw toApiError(error);
+  }
+};
+
 export const fetchStockQuote = (ticker: string) =>
   get<Quote>(`/quote/${encodeURIComponent(ticker)}`);
 
@@ -208,6 +218,20 @@ export interface Company {
 /** Null when there are no company figures, which is normal for funds */
 export const fetchCompany = async (ticker: string) =>
   (await get<{ company: Company | null }>(`/company/${encodeURIComponent(ticker)}`)).company;
+
+export interface CompanyBasics {
+  /** Null for funds */
+  industry: string | null;
+  /** Dollars per share per year. Null when unknown. */
+  dividendPerShare: number | null;
+}
+
+/** The server looks up at most this many companies at once */
+export const MAX_COMPANIES = 25;
+
+/** Industry and dividend for several stocks. `missing` lists those that couldn't be looked up right now. */
+export const fetchCompanies = (tickers: string[]) =>
+  get<{ companies: Record<string, CompanyBasics>; missing: string[] }>('/companies', { symbols: tickers.join(',') });
 
 export interface StockSummary {
   /** Markdown with one heading per section */
