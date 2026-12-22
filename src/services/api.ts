@@ -95,6 +95,18 @@ export interface NewsArticle {
   summary: string;
 }
 
+export interface SymbolMatch {
+  symbol: string;
+  name: string;
+  exchange: string;
+}
+
+/** Real US stocks and funds matching a partial ticker or company name. */
+export const searchSymbols = (query: string) => get<SymbolMatch[]>('/symbols', { q: query });
+
+/** Looks up one ticker exactly. Throws an ApiError with a message to show if it doesn't exist. */
+export const checkTicker = (ticker: string) => get<SymbolMatch>(`/symbols/${encodeURIComponent(ticker.trim())}`);
+
 export const fetchStockQuote = (ticker: string) =>
   get<Quote>(`/quote/${encodeURIComponent(ticker)}`);
 

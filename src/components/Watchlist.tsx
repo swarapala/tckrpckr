@@ -9,7 +9,8 @@ import {
   removeFromWatchlist,
   Watchlist as WatchlistType,
 } from '../services/watchlist';
-import { fetchQuotes, fetchStockData, Quote, ApiError } from '../services/api';
+import TickerInput, { keepFocusOnButtons } from './TickerInput';
+import { fetchQuotes, fetchStockData, checkTicker, Quote, ApiError } from '../services/api';
 
 interface StockData {
   ticker: string;
@@ -24,6 +25,8 @@ const Watchlist: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newTicker, setNewTicker] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
 
@@ -74,15 +77,35 @@ const Watchlist: React.FC = () => {
     );
   };
 
-  const handleAddTicker = async () => {
-    if (!watchlist || !newTicker.trim()) return;
+  const closeAddModal = () => {
+    setShowAddModal(false);
+    setNewTicker('');
+    setAddError(null);
+  };
 
-    const success = await addToWatchlist(watchlist.id, newTicker.trim());
-    
-    if (success) {
-      await loadWatchlist();
-      setNewTicker('');
-      setShowAddModal(false);
+  const handleAddTicker = async () => {
+    if (adding || !newTicker.trim()) return;
+    const saveFailed = "The stock couldn't be added. Please try again.";
+    setAddError(null);
+    if (!watchlist) {
+      setAddError(saveFailed);
+      return;
+    }
+
+    setAdding(true);
+    try {
+      // Only real tickers are saved
+      const { symbol } = await checkTicker(newTicker);
+      if (await addToWatchlist(watchlist.id, symbol)) {
+        closeAddModal();
+        await loadWatchlist();
+      } else {
+        setAddError(saveFailed);
+      }
+    } catch (error) {
+      setAddError((error as ApiError).message);
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -225,15 +248,13 @@ const Watchlist: React.FC = () => {
 
       {/* Add Stock Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
+        <div onMouseDown={keepFocusOnButtons} className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
           <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl">Add to watchlist</h3>
               <button
-                onClick={() => {
-                  setShowAddModal(false);
-                  setNewTicker('');
-                }}
+                onClick={closeAddModal}
+                aria-label="Close"
                 className="p-2 hover:bg-white/10 rounded-lg transition-colors"
               >
                 <X size={20} />
@@ -241,39 +262,30 @@ const Watchlist: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Ticker</label>
-                <input
-                  type="text"
-                  value={newTicker}
-                  onChange={(e) => setNewTicker(e.target.value.toUpperCase())}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      handleAddTicker();
-                    }
-                  }}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-600 uppercase"
-                  placeholder="AAPL"
-                  autoFocus
-                />
-              </div>
+              <TickerInput
+                value={newTicker}
+                onChange={(value) => {
+                  setNewTicker(value);
+                  setAddError(null);
+                }}
+                error={addError}
+                onEnter={handleAddTicker}
+                autoFocus
+              />
 
               <div className="flex gap-3 pt-4">
                 <button
-                  onClick={() => {
-                    setShowAddModal(false);
-                    setNewTicker('');
-                  }}
+                  onClick={closeAddModal}
                   className="flex-1 border border-white/15 hover:bg-white/5 py-2 rounded-lg transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleAddTicker}
-                  disabled={!newTicker.trim()}
+                  disabled={adding || !newTicker.trim()}
                   className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
                 >
-                  Add stock
+                  {adding ? 'Adding…' : 'Add stock'}
                 </button>
               </div>
             </div>

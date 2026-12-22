@@ -3,6 +3,7 @@ const cors = require('cors');
 
 const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
+const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -163,12 +164,7 @@ app.use(
 // Market data helpers (Alpaca)
 // ---------------------------------------------------------------------------
 
-const TICKER_RE = /^[A-Z]{1,5}([.-][A-Z]{1,2})?$/;
-
-function parseTicker(raw) {
-  const ticker = String(raw || '').trim().toUpperCase();
-  return TICKER_RE.test(ticker) ? ticker : null;
-}
+const parseTicker = normalizeTicker;
 
 // Alpaca's free plan cannot query the most recent 15 minutes of consolidated data
 const recentCutoff = () => new Date(Date.now() - 16 * 60 * 1000);
@@ -188,6 +184,21 @@ async function getAssetInfo(ticker) {
       throw error;
     }
   });
+}
+
+// Every active US stock and fund, for suggestions. Requests that arrive while it loads share one download.
+let assetListPromise = null;
+let assetListExpires = 0;
+
+function getAssetList() {
+  if (!assetListPromise || assetListExpires <= Date.now()) {
+    assetListExpires = Date.now() + 24 * 60 * 60 * 1000;
+    assetListPromise = alpaca.getAssets({ status: 'active', asset_class: 'us_equity' }).then(trimAssets);
+    assetListPromise.catch(() => {
+      assetListPromise = null; // try again on the next request
+    });
+  }
+  return assetListPromise;
 }
 
 async function getSnapshots(symbols) {
@@ -254,6 +265,33 @@ function providerError(res, label, error) {
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
+
+// Suggestions while typing a ticker or company name: /api/symbols?q=app
+app.get('/api/symbols', async (req, res) => {
+  try {
+    res.json(searchSymbols(await getAssetList(), req.query.q));
+  } catch (error) {
+    providerError(res, 'Symbol search', error);
+  }
+});
+
+// Does this ticker exist? Checked before saving it to a portfolio or watchlist.
+app.get('/api/symbols/:ticker', async (req, res) => {
+  const ticker = parseTicker(req.params.ticker);
+  const typed = String(req.params.ticker).trim().toUpperCase().slice(0, 20);
+  const notFound = () =>
+    res.status(404).json({ error: `There is no US stock or fund with the ticker ${typed}. Check the spelling, or pick one from the suggestions.` });
+  if (!ticker) return notFound();
+
+  try {
+    const asset = await getAssetInfo(ticker);
+    if (!asset || asset.status !== 'active') return notFound();
+    res.json({ symbol: asset.symbol, name: asset.name, exchange: asset.exchange });
+  } catch (error) {
+    console.error(`Ticker check ${ticker}:`, error?.message || error);
+    res.status(502).json({ error: "We couldn't check that ticker just now, so nothing was saved. Please try again." });
+  }
+});
 
 // Single stock quote
 app.get('/api/quote/:ticker', async (req, res) => {

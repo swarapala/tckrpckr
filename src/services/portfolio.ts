@@ -91,17 +91,52 @@ export const addPosition = async (
   };
 };
 
-// Update a position
+/** Total shares and average cost per share when several lots of one stock are put together. */
+export const combineLots = (lots: { shares: number; avgCost: number }[]) => {
+  const shares = lots.reduce((sum, lot) => sum + lot.shares, 0);
+  const cost = lots.reduce((sum, lot) => sum + lot.shares * lot.avgCost, 0);
+  // Rounding only removes floating point noise such as 0.30000000000000004
+  return { shares: Number(shares.toFixed(6)), avgCost: shares > 0 ? Number((cost / shares).toFixed(4)) : 0 };
+};
+
+/**
+ * Saves the combined values on `keep` and takes the positions merged into it off the list.
+ * If the second step fails, `keep` gets its old values back so no shares are counted twice.
+ */
+export const mergePositions = async (
+  keep: Position,
+  combined: { ticker: string; shares: number; avgCost: number },
+  merged: Position[]
+): Promise<boolean> => {
+  if (!(await updatePosition(keep.id!, combined.shares, combined.avgCost, combined.ticker))) return false;
+  if (merged.length === 0) return true;
+
+  const { error } = await supabase
+    .from('positions')
+    .delete()
+    .in('id', merged.map((p) => p.id!));
+
+  if (error) {
+    console.error('Error merging positions:', error);
+    await updatePosition(keep.id!, keep.shares, keep.avgCost, keep.ticker);
+    return false;
+  }
+  return true;
+};
+
+// Update a position. The ticker only changes when one is given.
 export const updatePosition = async (
   positionId: string,
   shares: number,
-  avgCost: number
+  avgCost: number,
+  ticker?: string
 ): Promise<boolean> => {
   const { error } = await supabase
     .from('positions')
     .update({
       shares,
       avg_cost: avgCost,
+      ...(ticker ? { ticker } : {}),
     })
     .eq('id', positionId);
 
