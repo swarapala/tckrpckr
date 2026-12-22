@@ -149,11 +149,11 @@ const Settings: React.FC = () => {
             <div className="text-white/75">US stock prices. Charts can lag the market by about 15 minutes.</div>
           </li>
           <li className="py-3">
-            <div className="font-medium">News: Finnhub</div>
-            <div className="text-white/75">Headlines from major financial news outlets.</div>
+            <div className="font-medium">News and company figures: Finnhub</div>
+            <div className="text-white/75">Headlines, P/E, dividends and expected earnings dates.</div>
           </li>
           <li className="py-3">
-            <div className="font-medium">Research assistant: Claude by Anthropic</div>
+            <div className="font-medium">Research assistant and stock summaries: Claude by Anthropic</div>
             <div className="text-white/75">
               Searches the web and explains what it finds. It can make mistakes, so check important facts.
             </div>
