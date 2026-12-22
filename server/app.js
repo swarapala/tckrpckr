@@ -3,9 +3,10 @@ const cors = require('cors');
 
 const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
+const { cached, cachedEach, findSaved, isFresh, forget } = require('./cache');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
-const { shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources } = require('./company');
+const { pickMetrics, shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources } = require('./company');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -53,28 +54,6 @@ app.use(
 app.use(express.json({ limit: '500kb' }));
 
 // ---------------------------------------------------------------------------
-// Small in-memory cache
-// ---------------------------------------------------------------------------
-
-const cache = new Map();
-
-async function cached(key, ttlMs, fn) {
-  const hit = cache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.value;
-  const value = await fn();
-  cache.set(key, { value, expires: Date.now() + ttlMs });
-  return value;
-}
-
-// Prune expired cache entries every 10 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, entry] of cache) {
-    if (entry.expires <= now) cache.delete(key);
-  }
-}, 10 * 60 * 1000).unref();
-
-// ---------------------------------------------------------------------------
 // Auth: every /api route requires a valid Supabase session token
 // ---------------------------------------------------------------------------
 
@@ -101,7 +80,7 @@ async function requireUser(req, res, next) {
     });
 
     if (!user || !user.id) {
-      cache.delete(`auth:${token}`);
+      forget(`auth:${token}`);
       return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
     }
 
@@ -145,12 +124,11 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 const CHAT_LIMIT_PER_HOUR = Number(process.env.CHAT_LIMIT_PER_HOUR || 20);
-const CHAT_LIMIT_MESSAGE = `You've reached the limit of ${CHAT_LIMIT_PER_HOUR} AI questions per hour. Please try again later.`;
 const chatRateLimit = rateLimit({
   name: 'chat',
   limit: CHAT_LIMIT_PER_HOUR,
   windowMs: 60 * 60 * 1000,
-  message: CHAT_LIMIT_MESSAGE,
+  message: "You've reached the number of AI questions you can ask in an hour. Please try again later.",
 });
 
 // Health check (no sign-in needed)
@@ -184,6 +162,9 @@ function dataOptions(extra) {
   return opts;
 }
 
+// If Alpaca can't answer, prices up to this much older are shown instead of none
+const PRICE_STALE = 10 * 60 * 1000;
+
 async function getAssetInfo(ticker) {
   return cached(`asset:${ticker}`, 24 * 60 * 60 * 1000, async () => {
     try {
@@ -210,47 +191,51 @@ function getAssetList() {
   return assetListPromise;
 }
 
-async function getSnapshots(symbols) {
-  const key = `snap:${[...symbols].sort().join(',')}`;
-  return cached(key, 30 * 1000, async () => {
-    const result = new Map();
-    // Alpaca accepts many symbols per call; chunk to keep URLs reasonable
-    for (let i = 0; i < symbols.length; i += 100) {
-      const snaps = await alpaca.getSnapshots(symbols.slice(i, i + 100));
-      for (const snap of snaps) result.set(snap.symbol, snap);
-    }
-    return result;
-  });
-}
+const getSnapshots = (symbols) =>
+  cachedEach(
+    'snap',
+    symbols,
+    30 * 1000,
+    async (missing) => {
+      const result = new Map();
+      // Alpaca accepts many symbols per call; chunk to keep URLs reasonable
+      for (let i = 0; i < missing.length; i += 100) {
+        const snaps = await alpaca.getSnapshots(missing.slice(i, i + 100));
+        for (const snap of snaps) result.set(snap.symbol, snap);
+      }
+      return result;
+    },
+    { staleMs: PRICE_STALE }
+  );
 
 // One year of daily bars per symbol, used for 52-week figures and average volume.
 // Adjusted for splits, so a 10-for-1 split doesn't look like a 90% fall.
-async function getYearStats(symbols) {
-  const key = `year:${[...symbols].sort().join(',')}`;
-  return cached(key, 60 * 60 * 1000, async () => {
-    const bars = await alpaca.getMultiBarsV2(
-      symbols,
-      dataOptions({
-        start: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
-        end: recentCutoff().toISOString(),
-        timeframe: '1Day',
-        adjustment: 'split',
-      })
-    );
-    const stats = new Map();
-    for (const [symbol, list] of bars) {
-      if (!list.length) continue;
-      // Stocks listed less than a year ago have no price from 52 weeks back
-      const daysCovered = (Date.now() - Date.parse(list[0].Timestamp)) / (24 * 60 * 60 * 1000);
-      stats.set(symbol, {
-        yearAgoClose: daysCovered >= 355 ? list[0].ClosePrice : null,
-        fiftyTwoWeekHigh: Math.max(...list.map((b) => b.HighPrice)),
-        fiftyTwoWeekLow: Math.min(...list.map((b) => b.LowPrice)),
-        avgVolume: list.reduce((sum, b) => sum + b.Volume, 0) / list.length,
-      });
-    }
-    return stats;
-  });
+const getYearStats = (symbols) =>
+  cachedEach('year', symbols, 60 * 60 * 1000, fetchYearStats, { staleMs: 24 * 60 * 60 * 1000 });
+
+async function fetchYearStats(symbols) {
+  const bars = await alpaca.getMultiBarsV2(
+    symbols,
+    dataOptions({
+      start: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString(),
+      end: recentCutoff().toISOString(),
+      timeframe: '1Day',
+      adjustment: 'split',
+    })
+  );
+  const stats = new Map();
+  for (const [symbol, list] of bars) {
+    if (!list.length) continue;
+    // Stocks listed less than a year ago have no price from 52 weeks back
+    const daysCovered = (Date.now() - Date.parse(list[0].Timestamp)) / (24 * 60 * 60 * 1000);
+    stats.set(symbol, {
+      yearAgoClose: daysCovered >= 355 ? list[0].ClosePrice : null,
+      fiftyTwoWeekHigh: Math.max(...list.map((b) => b.HighPrice)),
+      fiftyTwoWeekLow: Math.min(...list.map((b) => b.LowPrice)),
+      avgVolume: list.reduce((sum, b) => sum + b.Volume, 0) / list.length,
+    });
+  }
+  return stats;
 }
 
 function quoteFromSnapshot(symbol, snap, stats) {
@@ -423,7 +408,7 @@ app.get('/api/historical/:ticker', async (req, res) => {
         return bars.filter((b) => sessions.includes(b.date.slice(0, 10)));
       }
       return bars;
-    });
+    }, { staleMs: 60 * 60 * 1000 });
 
     res.json(data);
   } catch (error) {
@@ -461,7 +446,7 @@ app.get('/api/market/movers', async (req, res) => {
         losers: pick(body.losers),
         lastUpdated: body.last_updated || null,
       };
-    });
+    }, { shared: true, staleMs: 60 * 60 * 1000 });
     res.json(data);
   } catch (error) {
     providerError(res, 'Movers', error);
@@ -574,7 +559,7 @@ app.get('/api/options/expirations/:ticker', async (req, res) => {
       });
       const root = optionRoot(ticker);
       return [...new Set(contracts.filter((c) => c.root_symbol === root).map((c) => c.expiration_date))].sort();
-    });
+    }, { shared: true, staleMs: 24 * 60 * 60 * 1000 });
     res.json(dates);
   } catch (error) {
     providerError(res, `Option dates ${ticker}`, error);
@@ -638,16 +623,16 @@ app.get('/api/options/quotes', async (req, res) => {
 
   try {
     const symbols = wanted.map((w) => w.contract).sort();
-    const quotes = await cached(`optquotes:${symbols.join(',')}`, 30 * 1000, async () => {
+    const quotes = await cachedEach('optquote', symbols, 30 * 1000, async (missing) => {
       // Every stock trades on the same days, so one busy fund gives the latest and previous trading day
       const market = (await getSnapshots(['SPY'])).get('SPY');
       const tradingDay = market?.DailyBar?.Timestamp?.slice(0, 10) ?? null;
       const previousDay = market?.PrevDailyBar?.Timestamp?.slice(0, 10) ?? null;
 
-      const result = [];
-      for (let i = 0; i < symbols.length; i += 100) {
-        for (const snap of await alpaca.getOptionSnapshots(symbols.slice(i, i + 100))) {
-          result.push({
+      const result = new Map();
+      for (let i = 0; i < missing.length; i += 100) {
+        for (const snap of await alpaca.getOptionSnapshots(missing.slice(i, i + 100))) {
+          result.set(snap.Symbol, {
             contract: snap.Symbol,
             price: optionPrice(snap),
             previousClose: optionPreviousClose(snap, previousDay),
@@ -656,8 +641,8 @@ app.get('/api/options/quotes', async (req, res) => {
         }
       }
       return result;
-    });
-    res.json(quotes);
+    }, { staleMs: PRICE_STALE });
+    res.json([...quotes.values()]);
   } catch (error) {
     providerError(res, 'Option quotes', error);
   }
@@ -700,15 +685,11 @@ app.get('/api/pe', async (req, res) => {
     return res.status(500).json({ error: 'P/E figures are not configured on the server.' });
   }
 
-  const lookUp = (symbol) =>
-    cached(`pe:${symbol}`, 12 * 60 * 60 * 1000, async () => {
-      const query = new URLSearchParams({ symbol, metric: 'all', token: process.env.FINNHUB_API_KEY });
-      const response = await fetch(`https://finnhub.io/api/v1/stock/metric?${query}`);
-      if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
-      const metric = (await response.json()).metric || {};
-      const pe = metric.peTTM ?? metric.peBasicExclExtraTTM ?? null;
-      return pe > 0 ? pe : null;
-    });
+  const lookUp = async (symbol) => {
+    const metric = await getMetric(symbol);
+    const pe = metric.peTTM ?? metric.peBasicExclExtraTTM ?? null;
+    return pe > 0 ? pe : null;
+  };
 
   const result = {};
   // A few at a time, since Finnhub limits calls per second
@@ -727,12 +708,22 @@ app.get('/api/pe', async (req, res) => {
 const NEWS_CATEGORIES = new Set(['general', 'merger']);
 const MAX_NEWS_STOCKS = 12;
 
+// Finnhub's free plan allows 60 lookups a minute for the whole site. Once one is refused, asking again
+// straight away only prolongs it, so the rest wait and use saved answers where there are any.
+let finnhubPausedUntil = 0;
+
 async function finnhub(path, params) {
+  if (finnhubPausedUntil > Date.now()) throw new Error('Finnhub limit reached, waiting');
   const query = new URLSearchParams({ ...params, token: process.env.FINNHUB_API_KEY });
   const response = await fetch(`https://finnhub.io/api/v1/${path}?${query}`);
+  if (response.status === 429) finnhubPausedUntil = Date.now() + 15 * 1000;
   if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
   return response.json();
 }
+
+const DAY = 24 * 60 * 60 * 1000;
+/** For answers that every visitor sees and that are still useful a day late if a provider can't answer */
+const SHARED = { shared: true, staleMs: DAY };
 
 /** Date in New York, where these stocks trade, as YYYY-MM-DD */
 const marketDate = (daysFromNow = 0) =>
@@ -756,8 +747,11 @@ async function finnhubNews(path, params) {
 
 /** The past week's articles about one stock, newest first. */
 const getStockNews = (symbol) =>
-  cached(`news:stock:${symbol}`, 15 * 60 * 1000, () =>
-    finnhubNews('company-news', { symbol, from: marketDate(-7), to: marketDate() })
+  cached(
+    `news:stock:${symbol}`,
+    15 * 60 * 1000,
+    () => finnhubNews('company-news', { symbol, from: marketDate(-7), to: marketDate() }),
+    SHARED
   );
 
 // News about particular stocks: /api/news/stocks?symbols=AAPL,KO
@@ -800,7 +794,7 @@ app.get('/api/news', async (req, res) => {
   }
 
   try {
-    const news = await cached(`news:${category}`, 5 * 60 * 1000, () => finnhubNews('news', { category }));
+    const news = await cached(`news:${category}`, 5 * 60 * 1000, () => finnhubNews('news', { category }), SHARED);
     res.json(news);
   } catch (error) {
     console.error('Error fetching news:', error?.message || error);
@@ -808,25 +802,41 @@ app.get('/api/news', async (req, res) => {
   }
 });
 
-// Vercel runs several copies of this server, so the count that holds is kept in the database
-// (supabase/account-and-limits.sql). If it can't be reached, the in-memory limit below still applies.
+const callDatabase = (name, token) =>
+  fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+
+const LIMIT_MESSAGES = {
+  hour: "You've reached the number of AI questions you can ask in an hour. Please try again later.",
+  day: "You've reached the number of AI questions you can ask in a day. Please try again tomorrow.",
+  site: 'The research assistant has answered as many questions as it can today. Please try again tomorrow.',
+};
+
+// Vercel runs several copies of this server, so the counts that hold are kept in the database: per person
+// and for the whole site, which caps the bill. The limits are set in supabase/ready-for-many-users.sql.
 async function limitChatQuestions(req, res, next) {
   try {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/count_assistant_question`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${req.user.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-    });
-    if (!response.ok) throw new Error(`Supabase ${response.status}`);
-    if ((await response.json()) > CHAT_LIMIT_PER_HOUR) return res.status(429).json({ error: CHAT_LIMIT_MESSAGE });
+    const response = await callDatabase('use_assistant_question', req.user.token);
+    if (response.ok) {
+      const verdict = await response.json();
+      if (verdict === 'ok') return next();
+      return res.status(429).json({ error: LIMIT_MESSAGES[verdict] || LIMIT_MESSAGES.hour });
+    }
+    if (response.status !== 404) throw new Error(`Supabase ${response.status}`);
+
+    // Until that file has been run, only the earlier hourly count per person exists
+    const count = await callDatabase('count_assistant_question', req.user.token);
+    if (!count.ok) throw new Error(`Supabase ${count.status}`);
+    if ((await count.json()) > CHAT_LIMIT_PER_HOUR) return res.status(429).json({ error: LIMIT_MESSAGES.hour });
+    next();
   } catch (error) {
-    console.error('Question count unavailable, using the in-memory limit:', error.message);
+    // Each question costs money, so none are answered while they can't be counted
+    console.error('Question count unavailable:', error.message);
+    res.status(503).json({ error: 'The research assistant is unavailable right now. Please try again shortly.' });
   }
-  next();
 }
 
 const MAX_HISTORY_TURNS = 10;
@@ -842,27 +852,39 @@ function cleanHistory(raw) {
 }
 
 // Company figures (P/E, dividend, next earnings) for the Analysis page. Null for most funds.
-const getCompany = (ticker) =>
-  cached(`company:${ticker}`, 6 * 60 * 60 * 1000, async () => {
-    const [facts, calendar] = await Promise.all([
-      getCompanyFacts(ticker),
-      finnhub('calendar/earnings', { symbol: ticker, from: marketDate(), to: marketDate(120) }).catch((error) => {
-        console.error(`Earnings date ${ticker}:`, error.message);
-        return null;
-      }),
-    ]);
-    return shapeCompany({ ...facts, calendar }, marketDate());
-  });
+async function getCompany(ticker) {
+  const [facts, calendar] = await Promise.all([
+    getCompanyFacts(ticker),
+    cached(
+      `earnings:${ticker}`,
+      12 * 60 * 60 * 1000,
+      () => finnhub('calendar/earnings', { symbol: ticker, from: marketDate(), to: marketDate(120) }),
+      SHARED
+    ).catch((error) => {
+      console.error(`Earnings date ${ticker}:`, error.message);
+      return null;
+    }),
+  ]);
+  return shapeCompany({ ...facts, calendar }, marketDate());
+}
+
+/** Finnhub's figures for one stock. The yearly history it also sends is large, so it's dropped. */
+const getMetric = (symbol) =>
+  cached(
+    `metric:${symbol}`,
+    12 * 60 * 60 * 1000,
+    async () => pickMetrics((await finnhub('stock/metric', { symbol, metric: 'all' })).metric),
+    SHARED
+  );
 
 // Both are needed: without the profile the currency is unknown, and the metrics hold the figures
-const getCompanyFacts = (ticker) =>
-  cached(`company-facts:${ticker}`, 24 * 60 * 60 * 1000, async () => {
-    const [profile, answer] = await Promise.all([
-      finnhub('stock/profile2', { symbol: ticker }),
-      finnhub('stock/metric', { symbol: ticker, metric: 'all' }),
-    ]);
-    return { profile, metric: { metric: answer.metric } }; // the yearly history it also sends is large
-  });
+async function getCompanyFacts(ticker) {
+  const [profile, metric] = await Promise.all([
+    cached(`profile:${ticker}`, 7 * DAY, () => finnhub('stock/profile2', { symbol: ticker }), SHARED),
+    getMetric(ticker),
+  ]);
+  return { profile, metric: { metric } };
+}
 
 const MAX_COMPANIES = 25;
 
@@ -961,14 +983,14 @@ async function writeSummary(ticker) {
 // Written summary of one stock. Everyone gets the same text, so a saved copy is reused and isn't counted.
 app.post(
   '/api/summary/:ticker',
-  (req, res, next) => {
+  async (req, res, next) => {
     const ticker = parseTicker(req.params.ticker);
     if (!ticker) return res.status(400).json({ error: 'That does not look like a ticker symbol.' });
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.status(500).json({ error: 'Summaries are not configured on the server.' });
     }
-    const saved = cache.get(`summary:${ticker}`);
-    if (saved && saved.expires > Date.now()) return res.json(saved.value);
+    const saved = await findSaved(`summary:${ticker}`, true);
+    if (isFresh(saved)) return res.json(saved.value);
     req.ticker = ticker;
     next();
   },
@@ -976,9 +998,9 @@ app.post(
   limitChatQuestions,
   async (req, res) => {
     try {
-      const summary = await writeSummary(req.ticker);
+      // Several people asking about one stock at the same moment share one summary
+      const summary = await cached(`summary:${req.ticker}`, SUMMARY_TTL, () => writeSummary(req.ticker), { shared: true });
       if (!summary) return res.status(404).json({ error: `No stock found for ${req.ticker}.` });
-      cache.set(`summary:${req.ticker}`, { value: summary, expires: Date.now() + SUMMARY_TTL });
       res.json(summary);
     } catch (error) {
       console.error(`Summary ${req.ticker}:`, error?.message || error);

@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { authErrorText } from '../lib/authErrors';
 import Wordmark from './Wordmark';
 import { supabase } from '../lib/supabase';
 
@@ -9,19 +12,8 @@ const ResetPassword: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [validLink, setValidLink] = useState(false);
-
-  useEffect(() => {
-  // Check if user came from password reset link
-  const hashParams = new URLSearchParams(window.location.hash.substring(1));
-  const type = hashParams.get('type');
-  
-  console.log('Reset page loaded, type:', type);
-  console.log('Hash:', window.location.hash);
-  
-  // Set valid link to true by default, let Supabase handle auth
-  setValidLink(true);
-}, []);
+  // Opening the emailed link signs the person in, so without a session the link has expired
+  const { user } = useAuth();
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +37,7 @@ const ResetPassword: React.FC = () => {
       });
 
       if (error) {
-        setError(error.message);
+        setError(authErrorText(error));
       } else {
         setSuccess(true);
         // Sign out and redirect to login after 2 seconds
@@ -54,22 +46,25 @@ const ResetPassword: React.FC = () => {
           window.location.href = '/';
         }, 2000);
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  if (!validLink) {
+  if (!user && !success) {
     return (
       <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
         <div className="sheet bg-black border border-white/10 rounded-xl p-5 sm:p-8 max-w-md w-full text-center">
           
-          <h2 className="text-[1.9rem] leading-tight mb-2">This link is not valid</h2>
+          <h2 className="text-[1.9rem] leading-tight mb-2">This link has expired</h2>
           <p className="text-white/75 mb-6">
-            This password reset link is invalid or has expired. Redirecting...
+            Each link works once and for a limited time. Choose Forgot password on the sign-in page to get a new one.
           </p>
+          <Link to="/" className="inline-block bg-emerald-700 hover:bg-emerald-800 text-onaccent px-6 py-3 rounded-lg">
+            Go to sign in
+          </Link>
         </div>
       </div>
     );

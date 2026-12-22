@@ -27,19 +27,24 @@ export const getWatchlists = async (): Promise<Watchlist[]> => {
   return data || [];
 };
 
-// Get default watchlist (or create if doesn't exist)
-export const getDefaultWatchlist = async (): Promise<Watchlist | null> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+const LOAD_FAILED = "Your watchlist couldn't be loaded. Please try again.";
+
+/** The user's watchlist, created on the first visit. Throws if it can't be loaded. */
+export const getDefaultWatchlist = async (): Promise<Watchlist> => {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Please sign in again.');
+  const { user } = session;
 
   // Try to get existing watchlist
   const { data, error } = await supabase
     .from('watchlists')
     .select('*')
     .eq('user_id', user.id)
-    .single();
+    .order('created_at')
+    .limit(1)
+    .maybeSingle();
 
-  if (error && error.code === 'PGRST116') {
+  if (!error && !data) {
     // No watchlist exists, create one
     const { data: newWatchlist, error: createError } = await supabase
       .from('watchlists')
@@ -55,7 +60,7 @@ export const getDefaultWatchlist = async (): Promise<Watchlist | null> => {
 
     if (createError) {
       console.error('Error creating watchlist:', createError);
-      return null;
+      throw new Error(LOAD_FAILED);
     }
 
     return newWatchlist;
@@ -63,7 +68,7 @@ export const getDefaultWatchlist = async (): Promise<Watchlist | null> => {
 
   if (error) {
     console.error('Error fetching watchlist:', error);
-    return null;
+    throw new Error(LOAD_FAILED);
   }
 
   return data;

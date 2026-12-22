@@ -82,7 +82,7 @@ export const Terms: React.FC = () => (
     <Section title="The research assistant can be wrong">
       <p>
         Its answers and the stock summaries are written by an AI model, and it can make mistakes. Check important facts
-        at their source. The number of questions you can ask each hour is limited.
+        at their source. The number of questions you can ask is limited, and so is the number the whole site answers each day.
       </p>
     </Section>
     <Section title="Your account">
@@ -117,7 +117,7 @@ export const Privacy: React.FC = () => (
           The ticker, shares and cost of positions you import. The file itself is read in your browser and isn't kept or
           sent to us.
         </li>
-        <li>How many research assistant questions you've asked in the past hour, to keep to the limit.</li>
+        <li>How many research assistant questions you've asked in the past hour and day, to keep to the limits.</li>
         <li>Your text size, color theme, menu width and sign-in, kept in your own browser.</li>
       </ul>
       <p>strikewiz never asks for your brokerage password, and it doesn't connect to your brokerage account.</p>

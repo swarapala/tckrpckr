@@ -1,14 +1,20 @@
 import Wordmark from './Wordmark';
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
+import { supabase, emailLinkFailed } from '../lib/supabase';
+import { authErrorText } from '../lib/authErrors';
 
 const Auth: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    emailLinkFailed ? 'That link has expired or was already used. Try signing in, or ask for a new link.' : ''
+  );
+  const [notice, setNotice] = useState('');
+  // The address waiting for its confirmation email, which can be sent again
+  const [unconfirmed, setUnconfirmed] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -21,6 +27,8 @@ const Auth: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
+    setUnconfirmed('');
     
     // Validation
     if (!isLogin && password !== confirmPassword) {
@@ -38,17 +46,35 @@ const Auth: React.FC = () => {
     try {
       if (isLogin) {
         const { error } = await signIn(email, password);
-        if (error) setError(error.message);
+        if (error) {
+          setError(authErrorText(error));
+          if (error.code === 'email_not_confirmed') setUnconfirmed(email);
+        }
       } else {
         const { error } = await signUp(email, password, fullName);
-        if (error) setError(error.message);
-        else setError('Check your email to confirm your account!');
+        if (error) setError(authErrorText(error));
+        else {
+          setNotice(
+            `We've sent a link to ${email}. Open it to finish creating your account. If it isn't there in a few minutes, look in your spam folder. Already have an account? Sign in instead.`
+          );
+          setUnconfirmed(email);
+        }
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const resendConfirmation = async () => {
+    setLoading(true);
+    setError('');
+    setNotice('');
+    const { error } = await supabase.auth.resend({ type: 'signup', email: unconfirmed });
+    if (error) setError(authErrorText(error));
+    else setNotice(`We've sent a new link to ${unconfirmed}.`);
+    setLoading(false);
   };
 
   const handlePasswordReset = async (e: React.FormEvent) => {
@@ -62,13 +88,12 @@ const Auth: React.FC = () => {
       });
 
       if (error) {
-        setError(error.message);
+        setError(authErrorText(error));
       } else {
         setResetSent(true);
-        setError('Check your email for password reset instructions!');
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -93,6 +118,8 @@ const Auth: React.FC = () => {
               onClick={() => {
                 setIsLogin(true);
                 setError('');
+                setNotice('');
+                setUnconfirmed('');
               }}
               className={`flex-1 py-2.5 px-2 sm:px-4 whitespace-nowrap font-medium transition-colors ${
                 isLogin
@@ -106,6 +133,8 @@ const Auth: React.FC = () => {
               onClick={() => {
                 setIsLogin(false);
                 setError('');
+                setNotice('');
+                setUnconfirmed('');
               }}
               className={`flex-1 py-2.5 px-2 sm:px-4 whitespace-nowrap font-medium transition-colors ${
                 !isLogin
@@ -189,7 +218,11 @@ const Auth: React.FC = () => {
               <div className="text-right">
                 <button
                   type="button"
-                  onClick={() => setShowForgotPassword(true)}
+                  onClick={() => {
+                    setError('');
+                    setResetEmail(email);
+                    setShowForgotPassword(true);
+                  }}
                   className="py-2 text-sm text-emerald-400 hover:underline"
                 >
                   Forgot password?
@@ -217,13 +250,24 @@ const Auth: React.FC = () => {
             )}
 
             {error && (
-              <div className={`text-sm p-3 rounded-lg ${
-                error.includes('Check your email') 
-                  ? 'bg-green-500/10 text-green-400 border border-green-500/20'
-                  : 'bg-red-500/10 text-red-400 border border-red-500/20'
-              }`}>
+              <div role="alert" className="text-sm p-3 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">
                 {error}
               </div>
+            )}
+            {notice && (
+              <div role="status" className="p-3 rounded-lg bg-green-500/10 text-green-400 border border-green-500/20 break-words">
+                {notice}
+              </div>
+            )}
+            {unconfirmed && (
+              <button
+                type="button"
+                onClick={resendConfirmation}
+                disabled={loading}
+                className="w-full border border-white/15 hover:bg-white/5 disabled:opacity-60 py-3 rounded-lg transition-colors"
+              >
+                Send the link again
+              </button>
             )}
 
             <button
@@ -281,11 +325,7 @@ const Auth: React.FC = () => {
                 </div>
 
                 {error && (
-                  <div className={`text-sm p-3 rounded-lg ${
-                    error.includes('Check your email')
-                      ? 'bg-green-500/10 text-green-400 border border-green-500/20'
-                      : 'bg-red-500/10 text-red-400 border border-red-500/20'
-                  }`}>
+                  <div role="alert" className="text-sm p-3 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">
                     {error}
                   </div>
                 )}
@@ -315,7 +355,7 @@ const Auth: React.FC = () => {
               <div className="text-center py-4">
                 
                 <p className="text-white/80 mb-6">
-                  Password reset email sent! Check your inbox and follow the instructions.
+                  If there's an account for {resetEmail}, we've sent it a link to choose a new password. It can take a few minutes. Look in your spam folder too.
                 </p>
                 <button
                   onClick={() => {

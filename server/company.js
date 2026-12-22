@@ -3,6 +3,14 @@
 
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
+const METRICS = [
+  'peTTM', 'peBasicExclExtraTTM', 'epsTTM', 'beta',
+  'dividendIndicatedAnnual', 'dividendPerShareTTM', 'dividendPerShareAnnual',
+];
+
+/** Only the figures used here, out of the hundred or more Finnhub sends. */
+const pickMetrics = (metric) => Object.fromEntries(METRICS.map((name) => [name, metric?.[name] ?? null]));
+
 /**
  * Combines Finnhub's profile, metric and earnings calendar answers. Returns null when there is
  * nothing to show, which is normal for funds.
@@ -111,4 +119,4 @@ function readSummary(content) {
   return { text: text.slice(start).trim(), sources: citedSources(content) };
 }
 
-module.exports = { shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources };
+module.exports = { pickMetrics, shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources };
