@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchMarketClock } from '../services/api';
 
 const etTime = (d: Date) =>
-  d.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  d.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 
 const etShort = (iso: string) =>
   new Date(iso).toLocaleString('en-US', {
@@ -17,7 +17,7 @@ const etShort = (iso: string) =>
 const MarketStatus: React.FC = () => {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(new Date()), 10000);
     return () => clearInterval(id);
   }, []);
 
@@ -28,7 +28,7 @@ const MarketStatus: React.FC = () => {
   });
 
   return (
-    <div className="hidden md:flex items-center gap-4 font-mono text-sm whitespace-nowrap shrink-0">
+    <div className="hidden md:flex items-center gap-4 text-sm whitespace-nowrap shrink-0">
       {clock && (
         <div
           className="flex items-center gap-2"
@@ -36,18 +36,18 @@ const MarketStatus: React.FC = () => {
         >
           <span
             aria-hidden="true"
-            className={`w-2 h-2 rounded-full ${clock.isOpen ? 'bg-green-400 live-dot' : 'bg-white/40'}`}
+            className={`w-2 h-2 rounded-full ${clock.isOpen ? 'bg-green-400' : 'bg-white/40'}`}
           />
-          <span className={clock.isOpen ? 'text-green-400' : 'text-white/70'}>
-            {clock.isOpen ? 'MARKET OPEN' : 'MARKET CLOSED'}
+          <span className={clock.isOpen ? 'text-white' : 'text-white/70'}>
+            {clock.isOpen ? 'Market open' : 'Market closed'}
           </span>
-          <span className="text-white/50 hidden 2xl:inline">
+          <span className="text-white/70 hidden 2xl:inline">
             {clock.isOpen ? `closes ${etShort(clock.nextClose)}` : `opens ${etShort(clock.nextOpen)}`}
           </span>
         </div>
       )}
       <div className="text-white/70 tabular-nums" aria-label="Time in New York">
-        {etTime(now)} <span className="text-white/50">ET</span>
+        {etTime(now)} <span className="text-white/70">ET</span>
       </div>
     </div>
   );

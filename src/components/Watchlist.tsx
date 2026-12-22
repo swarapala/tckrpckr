@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, X, RefreshCw } from 'lucide-react';
 import { useQueries } from '@tanstack/react-query';
 import Sparkline from './Sparkline';
+import QuoteRow from './QuoteRow';
 import {
   getDefaultWatchlist,
   addToWatchlist,
@@ -105,10 +106,10 @@ const Watchlist: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="font-mono text-white/80">Loading watchlist…</p>
+          <p className="text-white/80">Loading watchlist…</p>
         </div>
       </div>
     );
@@ -119,7 +120,7 @@ const Watchlist: React.FC = () => {
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold">Watchlist</h2>
+          <h2 className="text-[1.9rem] leading-tight">Watchlist</h2>
           <p className="text-white/75 mt-1">Stocks you're keeping an eye on. Prices refresh every minute.</p>
         </div>
         <div className="flex gap-2">
@@ -147,44 +148,67 @@ const Watchlist: React.FC = () => {
         </div>
       )}
       {watchlist && watchlist.tickers.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <>
+        <div className="md:hidden bg-black border border-white/10">
+          {stockData.map((stock, i) => (
+            <QuoteRow
+              key={stock.ticker}
+              title={stock.ticker}
+              price={stock.price}
+              change={stock.change}
+              changePercent={stock.changePercent}
+              values={(intraday[i]?.data || []).map((p) => p.close)}
+              action={
+                <button
+                  onClick={() => handleRemoveTicker(stock.ticker)}
+                  aria-label={`Remove ${stock.ticker} from watchlist`}
+                  className="shrink-0 -mr-3 w-11 h-11 flex items-center justify-center text-white/70"
+                >
+                  <X size={18} />
+                </button>
+              }
+            />
+          ))}
+        </div>
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {stockData.map((stock, i) => {
             const up = (stock.change ?? 0) >= 0;
             return (
               <div
                 key={stock.ticker}
-                className="panel-ticks bg-black rounded-xl border border-white/10 hover:border-white/20 transition-colors overflow-hidden"
+                className="bg-black rounded-xl border border-white/10 overflow-hidden"
               >
                 <div className="px-5 pt-4">
                   <div className="flex items-start justify-between">
-                    <h3 className="font-mono text-lg font-medium tracking-wider">{stock.ticker}</h3>
+                    <h3 className="text-lg font-medium">{stock.ticker}</h3>
                     <button
                       onClick={() => handleRemoveTicker(stock.ticker)}
                       aria-label={`Remove ${stock.ticker} from watchlist`}
                       title="Remove from watchlist"
-                      className="-mr-2 -mt-1 p-1.5 text-white/50 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                      className="-mr-2 -mt-1 p-1.5 text-white/70 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                     >
                       <X size={18} />
                     </button>
                   </div>
-                  <div className="font-mono text-2xl font-medium tracking-tight mt-1">
-                    {stock.price != null ? stock.price.toFixed(2) : <span className="text-white/60 text-base">Price unavailable</span>}
+                  <div className="figure text-3xl mt-1">
+                    {stock.price != null ? stock.price.toFixed(2) : <span className="text-white/70 text-base">Price unavailable</span>}
                   </div>
                   {stock.change != null && stock.changePercent != null && (
-                    <div className={`font-mono text-sm mt-1 ${up ? 'text-green-400' : 'text-red-400'}`}>
-                      {up ? '▲ +' : '▼ '}
+                    <div className={`text-sm mt-1 ${up ? 'text-green-400' : 'text-red-400'}`}>
+                      {up ? '+' : ''}
                       {stock.change.toFixed(2)} ({up ? '+' : ''}
-                      {stock.changePercent.toFixed(2)}%) <span className="text-white/50">today</span>
+                      {stock.changePercent.toFixed(2)}%) <span className="text-white/70">today</span>
                     </div>
                   )}
                 </div>
-                <div className="mt-3">
+                <div className="mt-3 px-5 pb-4">
                   <Sparkline values={(intraday[i]?.data || []).map((p) => p.close)} up={up} height={44} />
                 </div>
               </div>
             );
           })}
         </div>
+        </>
       ) : (
         <div className="bg-black rounded-xl px-6 py-12 border border-white/10 text-center">
           <h3 className="text-xl font-semibold mb-2">Start your watchlist</h3>
@@ -201,10 +225,10 @@ const Watchlist: React.FC = () => {
 
       {/* Add Stock Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="panel-ticks bg-black border border-white/15 rounded-xl p-6 max-w-md w-full">
+        <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold">Add to watchlist</h3>
+              <h3 className="text-xl">Add to watchlist</h3>
               <button
                 onClick={() => {
                   setShowAddModal(false);
@@ -228,7 +252,7 @@ const Watchlist: React.FC = () => {
                       handleAddTicker();
                     }
                   }}
-                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-3 font-mono focus:outline-none focus:border-emerald-600 uppercase"
+                  className="w-full bg-white/5 border border-white/15 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-600 uppercase"
                   placeholder="AAPL"
                   autoFocus
                 />
@@ -247,7 +271,7 @@ const Watchlist: React.FC = () => {
                 <button
                   onClick={handleAddTicker}
                   disabled={!newTicker.trim()}
-                  className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:bg-white/10 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
+                  className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed py-2 rounded-lg transition-colors"
                 >
                   Add stock
                 </button>

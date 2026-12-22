@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Wordmark from './Wordmark';
 import { supabase } from '../lib/supabase';
 
 const ResetPassword: React.FC = () => {
@@ -62,10 +63,10 @@ const ResetPassword: React.FC = () => {
 
   if (!validLink) {
     return (
-      <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
-        <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md w-full text-center">
+      <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
+        <div className="sheet bg-black border border-white/10 rounded-xl p-5 sm:p-8 max-w-md w-full text-center">
           
-          <h2 className="text-2xl font-bold mb-2">Invalid Reset Link</h2>
+          <h2 className="text-[1.9rem] leading-tight mb-2">This link is not valid</h2>
           <p className="text-white/75 mb-6">
             This password reset link is invalid or has expired. Redirecting...
           </p>
@@ -76,10 +77,10 @@ const ResetPassword: React.FC = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
-        <div className="panel-ticks bg-black border border-white/10 rounded-xl p-8 max-w-md w-full text-center">
+      <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
+        <div className="sheet bg-black border border-white/10 rounded-xl p-5 sm:p-8 max-w-md w-full text-center">
           
-          <h2 className="text-2xl font-bold mb-2">Password Reset Successful!</h2>
+          <h2 className="text-[1.9rem] leading-tight mb-2">Your password has been reset</h2>
           <p className="text-white/75 mb-6">
             Your password has been updated. Redirecting to login...
           </p>
@@ -89,25 +90,25 @@ const ResetPassword: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
+    <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo */}
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-bold mb-3">
-            <span className="text-green-400">strike</span>
-            <span className="text-red-400">wiz</span>
+          <h1 className="mb-3">
+            <Wordmark size="lg" />
           </h1>
-          <p className="text-white/70 text-lg">Reset Your Password</p>
+          <p className="text-white/70 text-lg">Reset your password</p>
+          <div className="gold-rule mx-auto mt-6" />
         </div>
 
         {/* Reset Form */}
-        <div className="panel-ticks bg-black rounded-xl p-8 border border-white/10">
-          <h2 className="text-2xl font-bold mb-6">Create New Password</h2>
+        <div className="sheet bg-black rounded-xl p-5 sm:p-8 border border-white/10">
+          <h2 className="text-[1.9rem] leading-tight mb-6">Create a new password</h2>
 
           <form onSubmit={handleResetPassword} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-white/80 mb-2">
-                New Password <span className="text-white/60 text-sm">(min 6 characters)</span>
+                New password <span className="text-white/70 text-sm">(min 6 characters)</span>
               </label>
               <div className="relative">
                 <input
@@ -116,13 +117,14 @@ const ResetPassword: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
-                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white/75 transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-white/70 hover:text-white transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -143,14 +145,14 @@ const ResetPassword: React.FC = () => {
 
             <div>
               <label className="block text-sm font-medium text-white/80 mb-2">
-                Confirm New Password
+                Confirm new password
               </label>
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                 placeholder="••••••••"
               />
               {confirmPassword && password !== confirmPassword && (
@@ -167,16 +169,16 @@ const ResetPassword: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:bg-white/5 disabled:cursor-not-allowed text-onaccent font-semibold py-3 px-4 rounded-lg transition-all duration-200"
+              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-onaccent font-semibold py-3 px-4 rounded-lg transition-all duration-200"
             >
-              {loading ? 'Resetting...' : 'Reset Password'}
+              {loading ? 'Resetting...' : 'Reset password'}
             </button>
           </form>
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-8 text-sm text-white/60">
-          <p>© 2026 <span className="text-green-400">strike</span><span className="text-red-400">wiz</span></p>
+        <div className="text-center mt-8 text-sm text-white/70">
+          <p>© 2026 strikewiz</p>
         </div>
       </div>
     </div>

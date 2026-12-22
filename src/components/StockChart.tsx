@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   LineChart,
   Line,
@@ -11,7 +11,18 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
-import { useResolvedTheme } from '../lib/preferences';
+
+/** True on phone-width screens, following rotation and resizing. */
+function useIsPhone() {
+  const [query] = useState(() => window.matchMedia('(max-width: 767px)'));
+  const [isPhone, setIsPhone] = useState(query.matches);
+  useEffect(() => {
+    const update = () => setIsPhone(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, [query]);
+  return isPhone;
+}
 
 interface ChartDataPoint {
   date: string;
@@ -30,22 +41,24 @@ interface StockChartProps {
 const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
   const [showBollinger, setShowBollinger] = useState(false);
   const [showSMA, setShowSMA] = useState(true);
-  const theme = useResolvedTheme();
-  // Matches the color tokens in App.css (SVG attributes can't read CSS variables)
-  const colors =
-    theme === 'light'
-      ? { grid: '#e5e7eb', axis: '#6b7280', tooltipBg: '#ffffff', tooltipBorder: '#d1d5db',
-          gain: '#0f6e46', loss: '#b42318', sma20: '#b7791f', sma50: '#5b6b8c', band: '#6b7280', volume: '#9ca3af' }
-      : { grid: '#1f2328', axis: '#8b929b', tooltipBg: '#111316', tooltipBorder: '#2a2f35',
-          gain: '#34a874', loss: '#e05252', sma20: '#d4a046', sma50: '#8fa3c7', band: '#8b929b', volume: '#4b5563' };
-  const axisStyle = { fontSize: '13px', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' };
+  const isPhone = useIsPhone();
+  // Color tokens from App.css, so the chart follows the theme
+  const token = (name: string, alpha = 1) => `rgb(var(--c-${name}) / ${alpha})`;
+  const colors = {
+    grid: token('fg', 0.12), axis: token('fg', 0.65), tooltipBg: token('surface'), tooltipBorder: token('fg', 0.2),
+    gain: token('gain'), loss: token('loss'), sma20: token('warn'), sma50: token('line'), band: token('fg', 0.5), volume: token('fg', 0.4),
+  };
+  const axisStyle = { fontSize: '13px', fontFamily: 'var(--font-text)' };
+  const axisWidth = isPhone ? 58 : 70; // same for both charts, so they line up
   const up = !!data && data.length > 1 && data[data.length - 1].close >= data[0].close;
 
   // Short ranges (1D, 5D) have several points per day, so label them with times
   const isIntraday =
     !!data && data.length > 1 &&
     new Date(data[data.length - 1].date).getTime() - new Date(data[0].date).getTime() < 7 * 24 * 60 * 60 * 1000;
-  const minClose = data && data.length ? Math.min(...data.map((d) => d.close)) : 0;
+  const closes = data && data.length ? data.map((d) => d.close) : [0];
+  // Show cents when prices are small or the range is narrow, so axis labels never repeat
+  const showCents = Math.min(...closes) < 20 || Math.max(...closes) - Math.min(...closes) < 8;
 
   const chartData = useMemo(() => {
     if (!data || data.length === 0) return [];
@@ -100,8 +113,8 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
     const data = payload[0].payload;
     return (
-      <div className="bg-black border border-white/15 rounded-lg px-4 py-3 font-mono">
-        <p className="text-sm text-white/60 mb-2">{data.displayDate}</p>
+      <div className="bg-black border border-white/15 rounded-lg px-4 py-3">
+        <p className="text-sm text-white/70 mb-2">{data.displayDate}</p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between gap-4">
             <span className="text-white/75">Close:</span>
@@ -154,7 +167,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-6">
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
         <label className="flex items-center gap-2 text-sm text-white/80 cursor-pointer">
           <input
             type="checkbox"
@@ -175,11 +188,12 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
         </label>
       </div>
 
-      <ResponsiveContainer width="100%" height={400}>
-        <LineChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+      <ResponsiveContainer width="100%" height={isPhone ? 280 : 400}>
+        <LineChart data={chartData} margin={{ top: 5, right: isPhone ? 0 : 10, left: 0, bottom: 5 }}>
           <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="displayDate"
+            minTickGap={isPhone ? 40 : 20}
             stroke={colors.axis}
             style={axisStyle}
             tickLine={false}
@@ -189,7 +203,9 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             style={axisStyle}
             tickLine={false}
             domain={['auto', 'auto']}
-            tickFormatter={(value) => `$${value.toFixed(minClose < 20 ? 2 : 0)}`}
+            width={axisWidth}
+            tickCount={isPhone ? 4 : 5}
+            tickFormatter={(value) => `$${value.toFixed(showCents ? 2 : 0)}`}
           />
           <Tooltip content={<CustomTooltip />} cursor={{ stroke: colors.axis, strokeDasharray: '3 3' }} />
           <Legend wrapperStyle={axisStyle} iconType="plainline" />
@@ -249,11 +265,12 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
         </LineChart>
       </ResponsiveContainer>
 
-      <ResponsiveContainer width="100%" height={150}>
-        <AreaChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+      <ResponsiveContainer width="100%" height={isPhone ? 110 : 150}>
+        <AreaChart data={chartData} margin={{ top: 5, right: isPhone ? 0 : 10, left: 0, bottom: 5 }}>
           <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="displayDate"
+            minTickGap={isPhone ? 40 : 20}
             stroke={colors.axis}
             style={axisStyle}
             tickLine={false}
@@ -264,7 +281,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             tickLine={false}
             tickCount={3}
             allowDecimals={false}
-            width={70}
+            width={axisWidth}
             tickFormatter={(value) =>
               new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
             }
@@ -273,7 +290,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             contentStyle={{
               backgroundColor: colors.tooltipBg,
               border: `1px solid ${colors.tooltipBorder}`,
-              borderRadius: '4px',
+              borderRadius: '2px',
               fontFamily: axisStyle.fontFamily,
             }}
           />

@@ -16,7 +16,7 @@ export const TEXT_SIZES: Record<TextSize, { label: string; px: number }> = {
 };
 
 const STORAGE_KEY = 'tckrpckr:preferences';
-const DEFAULTS: Preferences = { textSize: 'large', theme: 'dark' };
+const DEFAULTS: Preferences = { textSize: 'large', theme: 'light' };
 
 function load(): Preferences {
   try {

@@ -12,23 +12,25 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Helvetica', 'Arial', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: 'var(--font-text)',
+        display: 'var(--font-display)',
       },
       fontWeight: {
         bold: '600', // Plex reads heavy at 700; 600 keeps headings firm but calm
       },
       // Tighter corners read as professional software rather than bubbly UI
       borderRadius: {
-        lg: '4px',
-        xl: '6px',
-        '2xl': '8px',
+        md: '2px',
+        lg: '2px',
+        xl: '2px',
+        '2xl': '2px',
       },
       colors: {
         white: themed('fg'),          // main text color, and tints of it
         black: themed('surface'),     // card / panel background
         page: themed('page'),         // app background
         chrome: themed('chrome'),     // sidebar and header background
+        scrim: '#0a1410',             // dims the page behind dialogs
         onaccent: '#ffffff',          // text on filled green/red buttons, always white
         green: { 300: themed('gain-soft'), 400: themed('gain') },
         red: { 300: themed('loss-soft'), 400: themed('loss') },

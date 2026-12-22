@@ -75,25 +75,26 @@ const Auth: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-page grid-backdrop flex items-center justify-center p-4">
+    <div className="min-h-screen min-h-[100dvh] panel-green flex items-center justify-center p-4">
       <div className="max-w-md w-full">
         {/* Logo and Title */}
         <div className="text-center mb-8">
           <h1 className="mb-3 flex justify-center">
             <Wordmark size="lg" />
           </h1>
-          <p className="text-white/65 text-lg">Clear market data and plain-English research</p>
+          <p className="text-white/70 text-lg">Clear market data and plain-English research</p>
+          <div className="gold-rule mx-auto mt-6" />
         </div>
 
         {/* Login Card */}
-        <div className="panel-ticks bg-black rounded-xl p-8 border border-white/10">
+        <div className="sheet bg-black rounded-xl p-5 sm:p-8 border border-white/10">
           <div className="flex border border-white/15 rounded-lg overflow-hidden mb-6" role="group" aria-label="Sign in or create an account">
             <button
               onClick={() => {
                 setIsLogin(true);
                 setError('');
               }}
-              className={`flex-1 py-2 px-4 font-medium transition-colors ${
+              className={`flex-1 py-2.5 px-2 sm:px-4 whitespace-nowrap font-medium transition-colors ${
                 isLogin
                   ? 'bg-emerald-700 text-onaccent'
                   : 'text-white/75 hover:bg-white/5'
@@ -106,7 +107,7 @@ const Auth: React.FC = () => {
                 setIsLogin(false);
                 setError('');
               }}
-              className={`flex-1 py-2 px-4 font-medium transition-colors ${
+              className={`flex-1 py-2.5 px-2 sm:px-4 whitespace-nowrap font-medium transition-colors ${
                 !isLogin
                   ? 'bg-emerald-700 text-onaccent'
                   : 'text-white/75 hover:bg-white/5'
@@ -127,7 +128,7 @@ const Auth: React.FC = () => {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required={!isLogin}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                   placeholder="First and Last Name"
                 />
               </div>
@@ -142,14 +143,14 @@ const Auth: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                 placeholder="you@example.com"
                 />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-white/80 mb-2">
-                Password {!isLogin && <span className="text-white/60 text-sm">(min 6 characters)</span>}
+                Password {!isLogin && <span className="text-white/70 text-sm">(min 6 characters)</span>}
               </label>
               <div className="relative">
                 <input
@@ -158,13 +159,14 @@ const Auth: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
-                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white/75 transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-white/70 hover:text-white transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -188,7 +190,7 @@ const Auth: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowForgotPassword(true)}
-                  className="text-sm text-emerald-400 hover:text-emerald-300 transition-colors"
+                  className="py-2 text-sm text-emerald-400 hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -205,7 +207,7 @@ const Auth: React.FC = () => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required={!isLogin}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                   placeholder="••••••••"
                 />
                 {confirmPassword && password !== confirmPassword && (
@@ -234,19 +236,17 @@ const Auth: React.FC = () => {
           </form>
         </div>
 
-        {/* Features */}
-
         {/* Footer */}
-        <div className="text-center mt-8 text-sm text-white/60">
+        <div className="text-center mt-8 text-sm text-white/70">
           <p>© 2026 strikewiz · Market data from Alpaca · Not financial advice</p>
         </div>
       </div>
 
       {/* Forgot Password Modal */}
       {showForgotPassword && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="panel-ticks bg-black border border-white/15 rounded-xl p-8 max-w-md w-full">
-            <h3 className="text-2xl font-bold mb-4">Reset your password</h3>
+        <div className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
+          <div className="sheet bg-black border border-white/15 rounded-xl p-5 sm:p-8 max-w-md w-full max-h-full overflow-y-auto">
+            <h3 className="text-2xl mb-4">Reset your password</h3>
             
             {!resetSent ? (
               <form onSubmit={handlePasswordReset} className="space-y-4">
@@ -263,7 +263,7 @@ const Auth: React.FC = () => {
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
                     required
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/50"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:border-emerald-600/50 focus:ring-2 focus:ring-emerald-600/20 transition-all text-white placeholder:text-white/60"
                     placeholder="you@example.com"
                   />
                 </div>
@@ -293,7 +293,7 @@ const Auth: React.FC = () => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:bg-white/5 py-3 rounded-lg transition-colors"
+                    className="flex-1 bg-emerald-700 text-onaccent hover:bg-emerald-800 disabled:opacity-60 py-3 rounded-lg transition-colors"
                   >
                     {loading ? 'Sending...' : 'Send reset link'}
                   </button>
