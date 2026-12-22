@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import StockChart from './StockChart';
+import CompanyFigures from './CompanyFigures';
+import StockSummary from './StockSummary';
 import { fetchStockData, fetchStockQuote, ApiError } from '../services/api';
 
 interface StockAnalysisProps {
@@ -180,6 +182,9 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
           )}
         </div>
       </div>
+
+      <CompanyFigures ticker={ticker} price={quote.price} />
+      <StockSummary key={ticker} ticker={ticker} />
     </div>
   );
 };

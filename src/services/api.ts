@@ -140,6 +140,41 @@ export const MAX_NEWS_STOCKS = 12;
 export const fetchStockNews = (tickers: string[]) =>
   get<NewsArticle[]>('/news/stocks', { symbols: tickers.join(',') });
 
+export interface Company {
+  industry: string | null;
+  website: string | null;
+  /** Currency the company reports in. Money amounts below are null unless it's US dollars. */
+  currency: string | null;
+  marketCap: number | null;
+  pe: number | null;
+  eps: number | null;
+  /** Dollars per share per year */
+  dividendPerShare: number | null;
+  beta: number | null;
+  nextEarnings: { date: string; when: 'before' | 'after' | null } | null;
+}
+
+/** Null when there are no company figures, which is normal for funds */
+export const fetchCompany = async (ticker: string) =>
+  (await get<{ company: Company | null }>(`/company/${encodeURIComponent(ticker)}`)).company;
+
+export interface StockSummary {
+  /** Markdown with one heading per section */
+  text: string;
+  sources: { url: string; title: string }[];
+  writtenAt: string;
+}
+
+export const writeStockSummary = async (ticker: string): Promise<StockSummary> => {
+  try {
+    // Searching and writing can take a minute or more
+    const response = await client.post<StockSummary>(`/summary/${encodeURIComponent(ticker)}`, {}, { timeout: 120000 });
+    return response.data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+};
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
+import Markdown from './Markdown';
 import { chatWithAI, ApiError } from '../services/api';
 
 interface Message {
@@ -124,38 +124,7 @@ const ChatBot: React.FC<{ conversation: ReturnType<typeof useConversation> }> = 
                   }`}
                 >
                   {message.role === 'assistant' ? (
-                    <div className="prose prose-invert prose-sm max-w-none">
-                      <ReactMarkdown
-                        components={{
-                          p: ({children}) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
-                          strong: ({children}) => <strong className="font-semibold">{children}</strong>,
-                          em: ({children}) => <em>{children}</em>,
-                          ul: ({children}) => <ul className="list-disc ml-4 mb-3 space-y-1">{children}</ul>,
-                          ol: ({children}) => <ol className="list-decimal ml-4 mb-3 space-y-1">{children}</ol>,
-                          li: ({children}) => <li className="leading-relaxed">{children}</li>,
-                          code: ({children}) => (
-                            <code className="bg-white/10 px-2 py-0.5 rounded text-white/70 text-sm">
-                              {children}
-                            </code>
-                          ),
-                          pre: ({children}) => (
-                            <pre className="bg-white/10 p-3 rounded-lg overflow-x-auto mb-3">
-                              {children}
-                            </pre>
-                          ),
-                          h1: ({children}) => <h1 className="text-xl mb-2">{children}</h1>,
-                          h2: ({children}) => <h2 className="text-lg mb-2">{children}</h2>,
-                          h3: ({children}) => <h3 className="text-base mb-2 text-white">{children}</h3>,
-                          blockquote: ({children}) => (
-                            <blockquote className="border-l-4 border-emerald-600 pl-4 italic my-3 text-white/80">
-                              {children}
-                            </blockquote>
-                          ),
-                        }}
-                      >
-                        {message.content}
-                      </ReactMarkdown>
-                    </div>
+                    <Markdown>{message.content}</Markdown>
                   ) : (
                     <p className="leading-relaxed whitespace-pre-wrap">{message.content}</p>
                   )}
