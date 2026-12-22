@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Settings from './Settings';
 import { Menu, X, TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star, Layers, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import MarketOverview from './MarketOverview';
+import GettingStarted from './GettingStarted';
 import News from './News';
 import ChatBot, { useConversation } from './ChatBot';
 import Screener from './Screener';
@@ -297,7 +298,12 @@ const Dashboard: React.FC = () => {
         {/* Content Area */}
         <div ref={contentRef} className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col ${currentView === 'chat' ? 'md:p-6' : 'px-4 py-6 md:p-6'}`}>
           <div className={currentView === 'chat' ? 'flex-1 min-h-0' : 'grow shrink-0'}>
-          {currentView === 'market' && <MarketOverview />}
+          {currentView === 'market' && (
+            <>
+              <GettingStarted onOpen={setCurrentView} />
+              <MarketOverview />
+            </>
+          )}
           {currentView === 'analysis' && (
             <StockAnalysis 
               ticker={selectedTicker} 

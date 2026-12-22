@@ -8,8 +8,8 @@ import { getDefaultWatchlist } from '../services/watchlist';
 /** Tickers in the user's portfolio, then their watchlist, without repeats */
 const loadMyTickers = async () => {
   const [portfolio, watchlist] = await Promise.all([getDefaultPortfolio(), getDefaultWatchlist()]);
-  const positions = portfolio ? await getPositions(portfolio.id) : [];
-  return [...new Set([...positions.map((p) => p.ticker), ...(watchlist?.tickers ?? [])])];
+  const positions = await getPositions(portfolio.id);
+  return [...new Set([...positions.map((p) => p.ticker), ...(watchlist.tickers ?? [])])];
 };
 
 const News: React.FC = () => {
