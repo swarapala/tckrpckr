@@ -93,6 +93,8 @@ export interface NewsArticle {
   image: string;
   publishedAt: number;
   summary: string;
+  /** Tickers the article is about, on news for particular stocks */
+  symbols?: string[];
 }
 
 export interface SymbolMatch {
@@ -132,9 +134,26 @@ export const fetchMarketClock = () => get<MarketClock>('/market/clock');
 
 export const fetchNews = (category = 'general') => get<NewsArticle[]>('/news', { category });
 
-export const chatWithAI = async (message: string): Promise<{ response: string }> => {
+/** The server looks up news for at most this many stocks at once */
+export const MAX_NEWS_STOCKS = 12;
+
+export const fetchStockNews = (tickers: string[]) =>
+  get<NewsArticle[]>('/news/stocks', { symbols: tickers.join(',') });
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** Recent turns are enough for follow-up questions, and keep long conversations affordable */
+const HISTORY_TURNS = 10;
+
+export const chatWithAI = async (message: string, history: ChatTurn[] = []): Promise<{ response: string }> => {
   try {
-    const response = await client.post<{ response: string }>('/chat', { message });
+    const response = await client.post<{ response: string }>('/chat', {
+      message,
+      history: history.slice(-HISTORY_TURNS),
+    });
     return response.data;
   } catch (error) {
     throw toApiError(error);

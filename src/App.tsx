@@ -4,6 +4,7 @@ import './App.css'
 import Auth from './components/Auth'
 import Dashboard from './components/Dashboard'
 import ResetPassword from './components/ResetPassword'
+import { Terms, Privacy } from './components/Legal'
 import { useAuth } from './contexts/AuthContext'
 
 function App() {
@@ -37,6 +38,8 @@ function App() {
       <Routes>
         <Route path="/" element={user ? <Dashboard /> : <Auth />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

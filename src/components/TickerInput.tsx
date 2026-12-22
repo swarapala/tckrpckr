@@ -11,6 +11,13 @@ interface TickerInputProps {
   autoFocus?: boolean;
   /** Enter pressed with no suggestion highlighted */
   onEnter?: () => void;
+  /** A suggestion was chosen. Without this, the choice just fills in the field. */
+  onPick?: (symbol: string) => void;
+  /** Puts the suggestions on top of the page instead of moving what's below, and hides the label from view */
+  floating?: boolean;
+  label?: string;
+  placeholder?: string;
+  inputId?: string;
 }
 
 /**
@@ -22,7 +29,19 @@ export const keepFocusOnButtons = (e: React.MouseEvent) => {
 };
 
 /** Ticker field that suggests real US stocks and funds while you type a ticker or company name. */
-const TickerInput: React.FC<TickerInputProps> = ({ value, onChange, error, disabled, autoFocus, onEnter }) => {
+const TickerInput: React.FC<TickerInputProps> = ({
+  value,
+  onChange,
+  error,
+  disabled,
+  autoFocus,
+  onEnter,
+  onPick,
+  floating,
+  label = 'Ticker or company name',
+  placeholder = 'AAPL or Apple',
+  inputId,
+}) => {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -50,10 +69,14 @@ const TickerInput: React.FC<TickerInputProps> = ({ value, onChange, error, disab
     open && !!data && !isPlaceholderData && query.length > 0 && query === value.trim() && matches.length === 0;
 
   const pick = (match: SymbolMatch) => {
-    setPicked(match);
-    onChange(match.symbol);
     setOpen(false);
     setActive(-1);
+    if (onPick) {
+      onPick(match.symbol);
+      return;
+    }
+    setPicked(match);
+    onChange(match.symbol);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -74,12 +97,12 @@ const TickerInput: React.FC<TickerInputProps> = ({ value, onChange, error, disab
   };
 
   return (
-    <div>
-      <label htmlFor={`${id}-input`} className="block text-sm font-medium mb-2">
-        Ticker or company name
+    <div className={floating ? 'relative' : ''}>
+      <label htmlFor={inputId ?? `${id}-input`} className={floating ? 'sr-only' : 'block text-sm font-medium mb-2'}>
+        {label}
       </label>
       <input
-        id={`${id}-input`}
+        id={inputId ?? `${id}-input`}
         type="text"
         role="combobox"
         aria-autocomplete="list"
@@ -104,10 +127,13 @@ const TickerInput: React.FC<TickerInputProps> = ({ value, onChange, error, disab
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
         className="w-full border rounded-lg px-4 py-2.5 disabled:opacity-50"
-        placeholder="AAPL or Apple"
+        placeholder={placeholder}
       />
       {showList && (
-        <ul id={`${id}-list`} role="listbox" aria-label="Matching stocks" className="border border-t-0 border-white/30 divide-y divide-white/10">
+        <ul id={`${id}-list`} role="listbox" aria-label="Matching stocks" className={`border border-t-0 border-white/30 divide-y divide-white/10 ${
+            floating ? 'absolute left-0 right-0 top-full z-30 bg-black shadow-lg' : ''
+          }`}
+        >
           {matches.map((match, i) => (
             <li
               key={match.symbol}
@@ -125,7 +151,13 @@ const TickerInput: React.FC<TickerInputProps> = ({ value, onChange, error, disab
           ))}
         </ul>
       )}
-      <div id={`${id}-note`} aria-live="polite" className="text-sm">
+      <div
+        id={`${id}-note`}
+        aria-live="polite"
+        className={`text-sm ${
+          floating && open && (nothingFound || isError) ? 'absolute left-0 right-0 top-full z-30 bg-black border border-white/30 px-4 pb-2' : ''
+        }`}
+      >
         {error ? (
           <p className="text-red-400 mt-2">{error}</p>
         ) : nothingFound ? (

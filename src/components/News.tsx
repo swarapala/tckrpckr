@@ -1,36 +1,41 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { fetchNews, NewsArticle as Article, ApiError } from '../services/api';
+import { fetchNews, fetchStockNews, MAX_NEWS_STOCKS, ApiError } from '../services/api';
+import { getDefaultPortfolio, getPositions } from '../services/portfolio';
+import { getDefaultWatchlist } from '../services/watchlist';
+
+/** Tickers in the user's portfolio, then their watchlist, without repeats */
+const loadMyTickers = async () => {
+  const [portfolio, watchlist] = await Promise.all([getDefaultPortfolio(), getDefaultWatchlist()]);
+  const positions = portfolio ? await getPositions(portfolio.id) : [];
+  return [...new Set([...positions.map((p) => p.ticker), ...(watchlist?.tickers ?? [])])];
+};
 
 const News: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('general');
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const mine = selectedCategory === 'mine';
 
   const categories = [
-    { label: 'General', value: 'general' },
-    { label: 'Forex', value: 'forex' },
-    { label: 'Crypto', value: 'crypto' },
-    { label: 'Merger', value: 'merger' },
+    { label: 'Market', value: 'general' },
+    { label: 'Your stocks', value: 'mine' },
+    { label: 'Mergers', value: 'merger' },
   ];
 
-  useEffect(() => {
-    loadNews();
-  }, [selectedCategory]);
-
-  const loadNews = async () => {
-    setLoading(true);
-    try {
-      setArticles(await fetchNews(selectedCategory));
-      setError(null);
-    } catch (err) {
-      setArticles([]);
-      setError((err as ApiError).message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const news = useQuery({
+    queryKey: ['news', selectedCategory],
+    queryFn: async () => {
+      if (!mine) return { tickers: [], articles: await fetchNews(selectedCategory) };
+      const tickers = await loadMyTickers();
+      return { tickers, articles: tickers.length ? await fetchStockNews(tickers.slice(0, MAX_NEWS_STOCKS)) : [] };
+    },
+    // The portfolio may have changed since the last visit
+    staleTime: mine ? 0 : 5 * 60000,
+    retry: 1,
+  });
+  const articles = news.data?.articles ?? [];
+  const myTickers = news.data?.tickers ?? [];
+  const error = news.error ? (news.error as ApiError).message || 'Please try again.' : null;
 
   const getTimeAgo = (timestamp: number) => {
     const now = new Date();
@@ -51,24 +56,13 @@ const News: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
-          <p className="text-white/80">Loading news…</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[1.9rem] leading-tight">Market news</h2>
-          <button onClick={loadNews} className="md:hidden px-3 py-2 text-sm border border-white/15 rounded-lg">
+          <button onClick={() => news.refetch()} className="md:hidden px-3 py-2 text-sm border border-white/15 rounded-lg">
             Refresh
           </button>
         </div>
@@ -77,7 +71,7 @@ const News: React.FC = () => {
 
       {/* Category filter */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="grid grid-cols-4 w-full md:w-auto md:flex border border-white/15 rounded-lg overflow-hidden text-sm" role="group" aria-label="News category">
+        <div className="grid grid-cols-3 w-full md:w-auto md:flex border border-white/15 rounded-lg overflow-hidden text-sm" role="group" aria-label="News category">
           {categories.map((cat) => (
             <button
               key={cat.value}
@@ -92,16 +86,28 @@ const News: React.FC = () => {
           ))}
         </div>
         <button
-          onClick={loadNews}
+          onClick={() => news.refetch()}
           className="hidden md:block ml-auto px-4 py-2 rounded-lg text-sm border border-white/15 hover:bg-white/5 transition-colors"
         >
           Refresh
         </button>
       </div>
 
+      {mine && myTickers.length > 0 && (
+        <p className="text-white/75">
+          From the past week, about {myTickers.slice(0, MAX_NEWS_STOCKS).join(', ')}
+          {myTickers.length > MAX_NEWS_STOCKS && `. ${myTickers.length - MAX_NEWS_STOCKS} more of your stocks aren't included`}.
+        </p>
+      )}
+
       {/* News feed */}
       <div className="bg-black rounded-xl border border-white/10 divide-y divide-white/10">
-        {articles && articles.length > 0 ? (
+        {news.isLoading ? (
+          <div className="py-16 text-center">
+            <div className="animate-spin rounded-full h-10 w-10 border-2 mx-auto mb-4"></div>
+            <p className="text-white/80">Loading news…</p>
+          </div>
+        ) : articles.length > 0 ? (
           articles.map((article) => (
             <a
               key={article.id}
@@ -131,7 +137,13 @@ const News: React.FC = () => {
                   
                   <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>
                   
-                  <div className="flex items-center gap-3 text-xs text-white/70">
+                  <div className="flex flex-wrap items-center gap-x-3 text-xs text-white/70">
+                    {article.symbols && (
+                      <>
+                        <span className="font-semibold text-white">{article.symbols.join(', ')}</span>
+                        <span>·</span>
+                      </>
+                    )}
                     <span className="text-emerald-400">{article.source}</span>
                     <span>·</span>
                     <span>{getTimeAgo(article.publishedAt)}</span>
@@ -143,7 +155,12 @@ const News: React.FC = () => {
         ) : (
           <div className="px-6 py-12 text-center">
             <h3 className="text-xl font-semibold mb-2">{error ? "News couldn't be loaded" : 'No news available'}</h3>
-            <p className="text-white/75">{error || 'Try a different category.'}</p>
+            <p className="text-white/75">{error ||
+                (!mine
+                  ? 'Try a different category.'
+                  : myTickers.length
+                    ? 'There are no recent articles about the stocks you follow.'
+                    : 'Add stocks to your portfolio or watchlist, and news about them will show here.')}</p>
           </div>
         )}
       </div>

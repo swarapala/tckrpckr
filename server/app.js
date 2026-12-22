@@ -48,7 +48,7 @@ app.use(
     cb(new Error('Origin not allowed'));
   })
 );
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '500kb' }));
 
 // ---------------------------------------------------------------------------
 // Small in-memory cache
@@ -103,7 +103,7 @@ async function requireUser(req, res, next) {
       return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
     }
 
-    req.user = { id: user.id, email: user.email };
+    req.user = { id: user.id, email: user.email, token };
     next();
   } catch (error) {
     console.error('Auth check failed:', error);
@@ -143,6 +143,7 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 const CHAT_LIMIT_PER_HOUR = Number(process.env.CHAT_LIMIT_PER_HOUR || 20);
+const CHAT_LIMIT_MESSAGE = `You've reached the limit of ${CHAT_LIMIT_PER_HOUR} AI questions per hour. Please try again later.`;
 
 // Health check (no sign-in needed)
 app.get(['/health', '/api/health'], (req, res) => {
@@ -474,37 +475,112 @@ app.get('/api/market/clock', async (req, res) => {
 });
 
 // Market news from Finnhub
-const NEWS_CATEGORIES = new Set(['general', 'forex', 'crypto', 'merger']);
+const NEWS_CATEGORIES = new Set(['general', 'merger']);
+const MAX_NEWS_STOCKS = 12;
+
+async function finnhubNews(path, params) {
+  const query = new URLSearchParams({ ...params, token: process.env.FINNHUB_API_KEY });
+  const response = await fetch(`https://finnhub.io/api/v1/${path}?${query}`);
+  if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
+  const articles = await response.json();
+  return articles.slice(0, 20).map((article) => ({
+    id: article.id,
+    title: article.headline,
+    source: article.source,
+    url: article.url,
+    image: article.image,
+    publishedAt: article.datetime * 1000,
+    summary: article.summary,
+  }));
+}
+
+// News about particular stocks: /api/news/stocks?symbols=AAPL,KO
+app.get('/api/news/stocks', async (req, res) => {
+  const symbols = [...new Set(String(req.query.symbols || '').split(',').map(parseTicker).filter(Boolean))];
+  if (!symbols.length) return res.status(400).json({ error: 'No valid symbols given.' });
+  if (symbols.length > MAX_NEWS_STOCKS) {
+    return res.status(400).json({ error: `At most ${MAX_NEWS_STOCKS} symbols per request.` });
+  }
+  if (!process.env.FINNHUB_API_KEY) {
+    console.error('FINNHUB_API_KEY not configured');
+    return res.status(500).json({ error: 'News is not configured on the server.' });
+  }
+
+  const day = (daysAgo) => new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const results = await Promise.allSettled(
+    symbols.map((symbol) =>
+      cached(`news:stock:${symbol}`, 15 * 60 * 1000, () =>
+        finnhubNews('company-news', { symbol, from: day(7), to: day(0) })
+      )
+    )
+  );
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length) console.error(`Stock news: ${failed.length} of ${symbols.length} failed:`, failed[0].reason);
+  if (failed.length === symbols.length) {
+    return res.status(502).json({ error: 'News is temporarily unavailable. Please try again shortly.' });
+  }
+
+  // An article about two of the stocks is listed once, with both tickers
+  const byUrl = new Map();
+  results.forEach((result, i) => {
+    // A few from each, so one busy stock doesn't crowd out the rest
+    for (const article of (result.value || []).slice(0, 6)) {
+      const seen = byUrl.get(article.url);
+      if (seen) seen.symbols.push(symbols[i]);
+      else byUrl.set(article.url, { ...article, symbols: [symbols[i]] });
+    }
+  });
+  res.json([...byUrl.values()].sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 30));
+});
 
 app.get('/api/news', async (req, res) => {
   const category = NEWS_CATEGORIES.has(req.query.category) ? req.query.category : 'general';
-  const apiKey = process.env.FINNHUB_API_KEY;
-  if (!apiKey) {
+  if (!process.env.FINNHUB_API_KEY) {
     console.error('FINNHUB_API_KEY not configured');
     return res.status(500).json({ error: 'News is not configured on the server.' });
   }
 
   try {
-    const news = await cached(`news:${category}`, 5 * 60 * 1000, async () => {
-      const response = await fetch(`https://finnhub.io/api/v1/news?category=${category}&token=${apiKey}`);
-      if (!response.ok) throw new Error(`Finnhub API error: ${response.status}`);
-      const articles = await response.json();
-      return articles.slice(0, 20).map((article) => ({
-        id: article.id,
-        title: article.headline,
-        source: article.source,
-        url: article.url,
-        image: article.image,
-        publishedAt: article.datetime * 1000,
-        summary: article.summary,
-      }));
-    });
+    const news = await cached(`news:${category}`, 5 * 60 * 1000, () => finnhubNews('news', { category }));
     res.json(news);
   } catch (error) {
     console.error('Error fetching news:', error?.message || error);
     res.status(502).json({ error: 'News is temporarily unavailable. Please try again shortly.' });
   }
 });
+
+// Vercel runs several copies of this server, so the count that holds is kept in the database
+// (supabase/account-and-limits.sql). If it can't be reached, the in-memory limit below still applies.
+async function limitChatQuestions(req, res, next) {
+  try {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/count_assistant_question`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${req.user.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    if (!response.ok) throw new Error(`Supabase ${response.status}`);
+    if ((await response.json()) > CHAT_LIMIT_PER_HOUR) return res.status(429).json({ error: CHAT_LIMIT_MESSAGE });
+  } catch (error) {
+    console.error('Question count unavailable, using the in-memory limit:', error.message);
+  }
+  next();
+}
+
+const MAX_HISTORY_TURNS = 10;
+
+/** Earlier turns sent by the app, cut to a sensible size and starting with a question. */
+function cleanHistory(raw) {
+  const turns = (Array.isArray(raw) ? raw : [])
+    .filter((t) => (t?.role === 'user' || t?.role === 'assistant') && typeof t.content === 'string' && t.content.trim())
+    .slice(-MAX_HISTORY_TURNS)
+    .map((t) => ({ role: t.role, content: t.content.trim().slice(0, 8000) }));
+  while (turns.length && turns[0].role !== 'user') turns.shift();
+  return turns;
+}
 
 // AI assistant
 app.post(
@@ -513,9 +589,9 @@ app.post(
     name: 'chat',
     limit: CHAT_LIMIT_PER_HOUR,
     windowMs: 60 * 60 * 1000,
-    message: `You've reached the limit of ${CHAT_LIMIT_PER_HOUR} AI questions per hour. Please try again later.`,
+    message: CHAT_LIMIT_MESSAGE,
   }),
-  async (req, res) => {
+  (req, res, next) => {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) return res.status(400).json({ error: 'Please type a question.' });
     if (message.length > 4000) return res.status(400).json({ error: 'Please keep questions under 4,000 characters.' });
@@ -523,7 +599,11 @@ app.post(
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.status(500).json({ error: 'The AI assistant is not configured on the server.' });
     }
-
+    next();
+  },
+  limitChatQuestions, // after the checks above, so a rejected question isn't counted
+  async (req, res) => {
+    const message = req.body.message.trim();
     try {
       const response = await anthropic.beta.messages.create({
         model: 'claude-sonnet-5-5',
@@ -537,7 +617,7 @@ app.post(
 - Explain in plain English. Define jargon the first time you use it.
 - Present balanced analysis: the case for, the case against, and the key risks.
 - You provide education and research, not personalized financial advice. Do not tell the user to buy or sell a specific security; help them understand the factors so they can decide.`,
-        messages: [{ role: 'user', content: message }],
+        messages: [...cleanHistory(req.body.history), { role: 'user', content: message }],
         tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }],
       });
 

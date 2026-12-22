@@ -9,6 +9,7 @@ import {
   removeFromWatchlist,
   Watchlist as WatchlistType,
 } from '../services/watchlist';
+import ConfirmDialog from './ConfirmDialog';
 import TickerInput, { keepFocusOnButtons } from './TickerInput';
 import { fetchQuotes, fetchStockData, checkTicker, Quote, ApiError } from '../services/api';
 
@@ -26,6 +27,7 @@ const Watchlist: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newTicker, setNewTicker] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
@@ -110,13 +112,12 @@ const Watchlist: React.FC = () => {
   };
 
   const handleRemoveTicker = async (ticker: string) => {
-    if (!watchlist) return;
-
-    const success = await removeFromWatchlist(watchlist.id, ticker);
-    
-    if (success) {
-      await loadWatchlist();
+    if (!watchlist || !(await removeFromWatchlist(watchlist.id, ticker))) {
+      return `${ticker} couldn't be removed. Please try again.`;
     }
+    setWatchlist({ ...watchlist, tickers: watchlist.tickers.filter((t) => t !== ticker) });
+    setStockData((prev) => prev.filter((s) => s.ticker !== ticker));
+    return null;
   };
 
   const handleRefresh = async () => {
@@ -183,7 +184,7 @@ const Watchlist: React.FC = () => {
               values={(intraday[i]?.data || []).map((p) => p.close)}
               action={
                 <button
-                  onClick={() => handleRemoveTicker(stock.ticker)}
+                  onClick={() => setRemoving(stock.ticker)}
                   aria-label={`Remove ${stock.ticker} from watchlist`}
                   className="shrink-0 -mr-3 w-11 h-11 flex items-center justify-center text-white/70"
                 >
@@ -205,7 +206,7 @@ const Watchlist: React.FC = () => {
                   <div className="flex items-start justify-between">
                     <h3 className="text-lg font-medium">{stock.ticker}</h3>
                     <button
-                      onClick={() => handleRemoveTicker(stock.ticker)}
+                      onClick={() => setRemoving(stock.ticker)}
                       aria-label={`Remove ${stock.ticker} from watchlist`}
                       title="Remove from watchlist"
                       className="-mr-2 -mt-1 p-1.5 text-white/70 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
@@ -247,6 +248,18 @@ const Watchlist: React.FC = () => {
       )}
 
       {/* Add Stock Modal */}
+      {removing && (
+        <ConfirmDialog
+          title={`Remove ${removing}?`}
+          confirmLabel="Remove"
+          busyLabel="Removing…"
+          onConfirm={() => handleRemoveTicker(removing)}
+          onClose={() => setRemoving(null)}
+        >
+          <p>It will be taken off your watchlist. You can add it again at any time.</p>
+        </ConfirmDialog>
+      )}
+
       {showAddModal && (
         <div onMouseDown={keepFocusOnButtons} className="fixed inset-0 !mt-0 bg-scrim/60 flex items-center justify-center z-50 p-4">
           <div className="bg-black border border-white/15 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto">

@@ -233,12 +233,24 @@ const Auth: React.FC = () => {
             >
               {loading ? 'Loading...' : isLogin ? 'Sign in' : 'Create account'}
             </button>
+
+            {!isLogin && (
+              <p className="text-sm text-white/75">
+                By creating an account, you agree to the{' '}
+                <a href="/terms" target="_blank" rel="noopener" className="text-emerald-400 underline">Terms</a> and{' '}
+                <a href="/privacy" target="_blank" rel="noopener" className="text-emerald-400 underline">Privacy page</a>.
+              </p>
+            )}
           </form>
         </div>
 
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-white/70">
           <p>© 2026 strikewiz · Market data from Alpaca · Not financial advice</p>
+          <p className="mt-1">
+            <a href="/terms" className="inline-block px-3 py-2 underline hover:text-white">Terms</a>
+            <a href="/privacy" className="inline-block px-3 py-2 underline hover:text-white">Privacy</a>
+          </p>
         </div>
       </div>
 
