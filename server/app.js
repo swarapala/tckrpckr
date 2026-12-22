@@ -5,7 +5,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
-const { shapeCompany, SUMMARY_SYSTEM, summaryRequest, readSummary } = require('./company');
+const { shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary } = require('./company');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -292,6 +292,24 @@ app.get('/api/symbols', async (req, res) => {
 });
 
 // Does this ticker exist? Checked before saving it to a portfolio or watchlist.
+// Which of up to 500 tickers are real, for importing a file. Answers with our spelling of each one.
+app.post('/api/symbols/check', async (req, res) => {
+  const symbols = Array.isArray(req.body?.symbols) ? req.body.symbols.slice(0, 500).map(parseTicker).filter(Boolean) : [];
+  try {
+    const real = new Set((await getAssetList()).map((a) => a.symbol));
+    const known = {};
+    for (const symbol of symbols) {
+      const dotted = `${symbol.slice(0, -1)}.${symbol.slice(-1)}`; // some brokers write BRK.B as BRKB
+      if (real.has(symbol)) known[symbol] = symbol;
+      else if (/^[A-Z]+[AB]$/.test(symbol) && real.has(dotted)) known[symbol] = dotted;
+    }
+    res.json({ known });
+  } catch (error) {
+    console.error('Ticker list:', error?.message || error);
+    res.status(502).json({ error: "We couldn't check the tickers just now, so nothing was imported. Please try again." });
+  }
+});
+
 app.get('/api/symbols/:ticker', async (req, res) => {
   const ticker = parseTicker(req.params.ticker);
   const typed = String(req.params.ticker).trim().toUpperCase().slice(0, 20);
@@ -817,17 +835,62 @@ function cleanHistory(raw) {
 // Company figures (P/E, dividend, next earnings) for the Analysis page. Null for most funds.
 const getCompany = (ticker) =>
   cached(`company:${ticker}`, 6 * 60 * 60 * 1000, async () => {
-    const [profile, metric, calendar] = await Promise.allSettled([
+    const [facts, calendar] = await Promise.all([
+      getCompanyFacts(ticker),
+      finnhub('calendar/earnings', { symbol: ticker, from: marketDate(), to: marketDate(120) }).catch((error) => {
+        console.error(`Earnings date ${ticker}:`, error.message);
+        return null;
+      }),
+    ]);
+    return shapeCompany({ ...facts, calendar }, marketDate());
+  });
+
+// Both are needed: without the profile the currency is unknown, and the metrics hold the figures
+const getCompanyFacts = (ticker) =>
+  cached(`company-facts:${ticker}`, 24 * 60 * 60 * 1000, async () => {
+    const [profile, answer] = await Promise.all([
       finnhub('stock/profile2', { symbol: ticker }),
       finnhub('stock/metric', { symbol: ticker, metric: 'all' }),
-      finnhub('calendar/earnings', { symbol: ticker, from: marketDate(), to: marketDate(120) }),
     ]);
-    // Without the profile the currency is unknown, and without the metrics there is little to show
-    if (profile.status === 'rejected') throw profile.reason;
-    if (metric.status === 'rejected') throw metric.reason;
-    if (calendar.status === 'rejected') console.error(`Earnings date ${ticker}:`, calendar.reason.message);
-    return shapeCompany({ profile: profile.value, metric: metric.value, calendar: calendar.value }, marketDate());
+    return { profile, metric: { metric: answer.metric } }; // the yearly history it also sends is large
   });
+
+const MAX_COMPANIES = 25;
+
+// Industry and dividend for several stocks: /api/companies?symbols=AAPL,KO
+app.get('/api/companies', async (req, res) => {
+  const symbols = [...new Set(String(req.query.symbols || '').split(',').map(parseTicker).filter(Boolean))];
+  if (!symbols.length) return res.status(400).json({ error: 'No valid symbols given.' });
+  if (symbols.length > MAX_COMPANIES) {
+    return res.status(400).json({ error: `At most ${MAX_COMPANIES} symbols per request.` });
+  }
+
+  const companies = {};
+  const missing = [];
+  // A few at a time. Finnhub's free plan allows 60 lookups a minute, so stop once one is refused:
+  // what was found is kept for a day, and trying again picks up the rest.
+  for (let i = 0; i < symbols.length; i += 5) {
+    const batch = symbols.slice(i, i + 5);
+    if (missing.length) {
+      missing.push(...batch);
+      continue;
+    }
+    const results = await Promise.allSettled(batch.map(getCompanyFacts));
+    results.forEach((result, n) => {
+      if (result.status === 'rejected') {
+        console.error(`Company facts ${batch[n]}:`, result.reason.message);
+        missing.push(batch[n]);
+      } else {
+        const { industry, dividendPerShare } = readFigures(result.value, marketDate());
+        companies[batch[n]] = { industry, dividendPerShare };
+      }
+    });
+  }
+  if (missing.length === symbols.length) {
+    return res.status(502).json({ error: "Company figures couldn't be loaded. Please wait a minute and try again." });
+  }
+  res.json({ companies, missing });
+});
 
 app.get('/api/company/:ticker', async (req, res) => {
   const ticker = parseTicker(req.params.ticker);

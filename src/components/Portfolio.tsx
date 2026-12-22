@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, X } from 'lucide-react';
+import ImportPositions from './ImportPositions';
+import PortfolioCheckup from './PortfolioCheckup';
 import ConfirmDialog from './ConfirmDialog';
 import TickerInput, { keepFocusOnButtons } from './TickerInput';
 import { fetchQuotes, checkTicker, ApiError } from '../services/api';
@@ -29,6 +31,7 @@ const Portfolio: React.FC = () => {
   const [tickerError, setTickerError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [removing, setRemoving] = useState<Position | null>(null);
   const [combineError, setCombineError] = useState<string | null>(null);
 
@@ -214,13 +217,22 @@ const Portfolio: React.FC = () => {
           <h2 className="text-[1.9rem] leading-tight">Portfolio</h2>
           <p className="text-white/75 mt-1">Your positions, valued at the latest trade price.</p>
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-onaccent px-4 py-2 rounded-lg transition-colors"
-        >
-          <Plus size={18} />
-          Add position
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setImporting(true)}
+            disabled={!portfolioId}
+            className="border border-white/15 hover:bg-white/5 px-4 py-2 rounded-lg transition-colors disabled:opacity-60"
+          >
+            Import file
+          </button>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-onaccent px-4 py-2 rounded-lg transition-colors"
+          >
+            <Plus size={18} />
+            Add position
+          </button>
+        </div>
       </div>
 
       {priceError && (
@@ -415,7 +427,7 @@ const Portfolio: React.FC = () => {
         ) : (
           <div className="px-6 py-12 text-center">
             <h3 className="text-xl font-semibold mb-2">Add your first position</h3>
-            <p className="text-white/75 mb-6">Enter a ticker, the number of shares and what you paid, and we'll track its value.</p>
+            <p className="text-white/75 mb-6">Enter a ticker, the number of shares and what you paid, and we'll track its value. You can also import a file from your broker.</p>
             <button
               onClick={() => setShowAddModal(true)}
               className="bg-emerald-700 hover:bg-emerald-800 text-onaccent px-5 py-2.5 rounded-lg transition-colors inline-flex items-center gap-2"
@@ -426,6 +438,17 @@ const Portfolio: React.FC = () => {
           </div>
         )}
       </div>
+
+      <PortfolioCheckup positions={positions} />
+
+      {importing && portfolioId && (
+        <ImportPositions
+          portfolioId={portfolioId}
+          positions={positions}
+          onClose={() => setImporting(false)}
+          onSaved={() => loadPortfolio(false)}
+        />
+      )}
 
       {removing && (
         <ConfirmDialog
