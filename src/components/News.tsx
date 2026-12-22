@@ -135,7 +135,7 @@ const News: React.FC = () => {
                     <ExternalLink size={16} className="hidden md:block text-white/70 flex-shrink-0 mt-1" />
                   </div>
                   
-                  <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>
+                  {article.summary && <p className="text-sm text-white/75 mb-3 line-clamp-2">{article.summary}</p>}
                   
                   <div className="flex flex-wrap items-center gap-x-3 text-xs text-white/70">
                     {article.symbols && (
