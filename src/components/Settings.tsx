@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ConfirmDialog from './ConfirmDialog';
+import WeeklyEmail from './WeeklyEmail';
 import { useAuth } from '../contexts/AuthContext';
 import {
   usePreferences,
@@ -92,6 +93,8 @@ const Settings: React.FC = () => {
           ))}
         </div>
       </section>
+
+      <WeeklyEmail />
 
       {/* Account */}
       <section className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
