@@ -5,6 +5,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { cached, cachedEach, findSaved, isFresh, forget } = require('./cache');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
+const { withIndicators } = require('./indicators');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
 const { pickMetrics, shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources } = require('./company');
 
@@ -359,17 +360,22 @@ app.get('/api/quotes', async (req, res) => {
   }
 });
 
-// Price history for charts
+// Price history for charts. `warmUpDays` is how much further back to look, so that the averages and
+// Bollinger bands have the earlier prices they need to start at the left edge of the chart.
 const RANGES = {
-  '1D': { days: 4, timeframe: '5Min', keepSessions: 1 },
-  '5D': { days: 9, timeframe: '30Min', keepSessions: 5 },
-  '1M': { days: 31, timeframe: '1Day' },
-  '3M': { days: 92, timeframe: '1Day' },
-  '6M': { days: 183, timeframe: '1Day' },
-  YTD: { ytd: true, timeframe: '1Day' },
-  '1Y': { days: 365, timeframe: '1Day' },
-  '5Y': { days: 5 * 365, timeframe: '1Week' },
+  '1D': { days: 4, warmUpDays: 5, timeframe: '5Min', keepSessions: 1 },
+  '5D': { days: 9, warmUpDays: 8, timeframe: '30Min', keepSessions: 5 },
+  '1M': { days: 31, warmUpDays: 80, timeframe: '1Day' },
+  '3M': { days: 92, warmUpDays: 80, timeframe: '1Day' },
+  '6M': { days: 183, warmUpDays: 80, timeframe: '1Day' },
+  YTD: { ytd: true, warmUpDays: 80, timeframe: '1Day' },
+  '1Y': { days: 365, warmUpDays: 80, timeframe: '1Day' },
+  '5Y': { days: 5 * 365, warmUpDays: 360, timeframe: '1Week' },
 };
+
+const newYorkDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
+/** The trading day a bar belongs to. Evening trades fall on the next day in UTC, so go by New York time. */
+const sessionOf = (bar) => newYorkDay.format(new Date(bar.date));
 
 app.get('/api/historical/:ticker', async (req, res) => {
   const ticker = parseTicker(req.params.ticker);
@@ -380,19 +386,21 @@ app.get('/api/historical/:ticker', async (req, res) => {
   const start = range.ytd
     ? new Date(new Date().getFullYear(), 0, 1)
     : new Date(Date.now() - range.days * 24 * 60 * 60 * 1000);
+  const warmUpStart = new Date(start.getTime() - range.warmUpDays * 24 * 60 * 60 * 1000);
 
   try {
     const data = await cached(`hist:${ticker}:${rangeKey}`, 5 * 60 * 1000, async () => {
-      const bars = [];
+      const loaded = [];
       for await (const bar of alpaca.getBarsV2(
         ticker,
         dataOptions({
-          start: start.toISOString(),
+          start: warmUpStart.toISOString(),
           end: recentCutoff().toISOString(),
           timeframe: range.timeframe,
+          adjustment: 'split', // or a split would look like a crash and throw the lines off
         })
       )) {
-        bars.push({
+        loaded.push({
           date: bar.Timestamp,
           open: bar.OpenPrice,
           high: bar.HighPrice,
@@ -402,11 +410,15 @@ app.get('/api/historical/:ticker', async (req, res) => {
         });
       }
 
+      const all = withIndicators(loaded);
+
       // Intraday ranges: keep only the most recent N trading sessions
       if (range.keepSessions) {
-        const sessions = [...new Set(bars.map((b) => b.date.slice(0, 10)))].slice(-range.keepSessions);
-        return bars.filter((b) => sessions.includes(b.date.slice(0, 10)));
+        const sessions = new Set([...new Set(all.map(sessionOf))].slice(-range.keepSessions));
+        return all.filter((b) => sessions.has(sessionOf(b)));
       }
+
+      const bars = all.filter((b) => Date.parse(b.date) >= start.getTime());
       return bars;
     }, { staleMs: 60 * 60 * 1000 });
 

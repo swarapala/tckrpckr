@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import StockChart from './StockChart';
+import StockChart, { type ChartLines } from './StockChart';
 import CompanyFigures from './CompanyFigures';
 import StockSummary from './StockSummary';
 import { fetchStockData, fetchStockQuote, ApiError } from '../services/api';
@@ -15,6 +15,7 @@ const millions = (n: number | null | undefined) => (n != null ? `${(n / 1e6).toF
 
 const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
   const [timeRange, setTimeRange] = useState('1M');
+  const [chartLines, setChartLines] = useState<ChartLines>({ bollinger: false, averages: true });
 
   const { data: quote, isLoading: quoteLoading, error: quoteError } = useQuery({
     queryKey: ['quote', ticker],
@@ -23,10 +24,12 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
     retry: (count, err) => (err as ApiError).status !== 404 && (err as ApiError).status !== 400 && count < 2,
   });
 
-  const { data: historicalData, isLoading: dataLoading, error: historyError } = useQuery({
+  const { data: historicalData, isLoading: dataLoading, isPlaceholderData: changingRange, error: historyError } = useQuery({
     queryKey: ['historical', ticker, timeRange],
     queryFn: () => fetchStockData(ticker, timeRange),
     enabled: !!quote,
+    // Keep this stock's chart up while another time range loads
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === ticker ? previous : undefined),
   });
 
   const timeRanges = ['1D', '5D', '1M', '3M', '6M', 'YTD', '1Y', '5Y'];
@@ -178,7 +181,9 @@ const StockAnalysis: React.FC<StockAnalysisProps> = ({ ticker }) => {
           {historyError ? (
             <p className="text-white/75 py-12 text-center">{(historyError as ApiError).message}</p>
           ) : (
-            <StockChart data={historicalData || []} ticker={ticker} />
+            <div className={changingRange ? 'opacity-50' : ''} aria-busy={changingRange}>
+              <StockChart data={historicalData || []} ticker={ticker} lines={chartLines} onLinesChange={setChartLines} />
+            </div>
           )}
         </div>
       </div>
