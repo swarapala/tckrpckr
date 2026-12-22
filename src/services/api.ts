@@ -126,23 +126,6 @@ export const fetchMovers = () =>
 
 export const fetchSectors = () => get<Sector[]>('/market/sectors');
 
-export interface MarketClock {
-  isOpen: boolean;
-  nextOpen: string;
-  nextClose: string;
-  timestamp: string;
-}
-
-export const fetchMarketClock = () => get<MarketClock>('/market/clock');
-
-export const fetchNews = (category = 'general') => get<NewsArticle[]>('/news', { category });
-
-/** The server looks up news for at most this many stocks at once */
-export const MAX_NEWS_STOCKS = 12;
-
-export const fetchStockNews = (tickers: string[]) =>
-  get<NewsArticle[]>('/news/stocks', { symbols: tickers.join(',') });
-
 /** Dates on which a stock's options expire, soonest first. Empty if it has no options. */
 export const fetchExpirations = (ticker: string) =>
   get<string[]>(`/options/expirations/${encodeURIComponent(ticker)}`);
@@ -190,6 +173,23 @@ export const MAX_PE_STOCKS = 50;
 /** P/E by ticker. Null means no earnings to compare with; a missing ticker means the lookup failed. */
 export const fetchPriceEarnings = (tickers: string[]) =>
   get<Record<string, number | null>>('/pe', { symbols: tickers.join(',') });
+
+export interface MarketClock {
+  isOpen: boolean;
+  nextOpen: string;
+  nextClose: string;
+  timestamp: string;
+}
+
+export const fetchMarketClock = () => get<MarketClock>('/market/clock');
+
+export const fetchNews = (category = 'general') => get<NewsArticle[]>('/news', { category });
+
+/** The server looks up news for at most this many stocks at once */
+export const MAX_NEWS_STOCKS = 12;
+
+export const fetchStockNews = (tickers: string[]) =>
+  get<NewsArticle[]>('/news/stocks', { symbols: tickers.join(',') });
 
 export interface ChatTurn {
   role: 'user' | 'assistant';

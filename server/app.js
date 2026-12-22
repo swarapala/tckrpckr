@@ -3,8 +3,8 @@ const cors = require('cors');
 
 const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
-const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
+const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
