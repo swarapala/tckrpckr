@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, X } from 'lucide-react';
+import ConfirmDialog from './ConfirmDialog';
 import TickerInput, { keepFocusOnButtons } from './TickerInput';
 import { fetchQuotes, checkTicker, ApiError } from '../services/api';
 import {
@@ -28,6 +29,7 @@ const Portfolio: React.FC = () => {
   const [tickerError, setTickerError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<Position | null>(null);
   const [combineError, setCombineError] = useState<string | null>(null);
 
   // Load portfolio and positions
@@ -168,12 +170,12 @@ const Portfolio: React.FC = () => {
     setSaving(false);
   };
 
-  const handleDeletePosition = async (id: string) => {
-    const success = await deletePositionDB(id);
-    
-    if (success) {
-      setPositions(positions.filter((p) => p.id !== id));
+  const handleDeletePosition = async (position: Position) => {
+    if (!(await deletePositionDB(position.id!))) {
+      return `${position.ticker} couldn't be removed. Please try again.`;
     }
+    setPositions((prev) => prev.filter((p) => p.id !== position.id));
+    return null;
   };
 
   const openEditModal = (position: Position) => {
@@ -324,7 +326,7 @@ const Portfolio: React.FC = () => {
                         <Edit2 size={17} className="text-white/70" />
                       </button>
                       <button
-                        onClick={() => handleDeletePosition(position.id!)}
+                        onClick={() => setRemoving(position)}
                         aria-label={`Delete ${position.ticker}`}
                         className="w-11 h-11 flex items-center justify-center"
                       >
@@ -394,7 +396,7 @@ const Portfolio: React.FC = () => {
                             <Edit2 size={16} className="text-white/70" />
                           </button>
                           <button
-                            onClick={() => handleDeletePosition(position.id!)}
+                            onClick={() => setRemoving(position)}
                             aria-label={`Delete ${position.ticker}`}
                             title="Delete"
                             className="p-2 hover:bg-red-500/20 rounded-lg transition-colors"
@@ -424,6 +426,21 @@ const Portfolio: React.FC = () => {
           </div>
         )}
       </div>
+
+      {removing && (
+        <ConfirmDialog
+          title={`Remove ${removing.ticker}?`}
+          confirmLabel="Remove"
+          busyLabel="Removing…"
+          onConfirm={() => handleDeletePosition(removing)}
+          onClose={() => setRemoving(null)}
+        >
+          <p>
+            {removing.shares} shares at an average cost of ${fmt(removing.avgCost)} will be taken off your portfolio
+            here. This can't be undone, but you can add them again.
+          </p>
+        </ConfirmDialog>
+      )}
 
       {/* Add/Edit Modal */}
       {(showAddModal || editingPosition) && (

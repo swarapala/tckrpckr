@@ -7,19 +7,56 @@ interface Message {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  /** The greeting and error notes are shown but aren't part of the conversation */
+  notice?: boolean;
 }
 
-const ChatBot: React.FC = () => {
-  const [messages, setMessages] = useState<Message[]>([
+/** Holds one conversation. Lives above the page so it isn't lost when another page is opened. */
+export const useConversation = () => {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  // Goes up when a new conversation starts, so a late answer to the old one is dropped
+  const round = useRef(0);
+
+  const add = (role: Message['role'], content: string, notice = false) =>
+    setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, content, notice, timestamp: new Date() }]);
+
+  const send = async (text: string) => {
+    const asked = round.current;
+    const history = messages.filter((m) => !m.notice).map(({ role, content }) => ({ role, content }));
+    add('user', text);
+    setIsLoading(true);
+    try {
+      const { response } = await chatWithAI(text, history);
+      if (asked === round.current) add('assistant', response);
+    } catch (error) {
+      if (asked === round.current) add('assistant', (error as ApiError).message, true);
+    } finally {
+      if (asked === round.current) setIsLoading(false);
+    }
+  };
+
+  const reset = () => {
+    round.current += 1;
+    setMessages([]);
+    setIsLoading(false);
+  };
+
+  return { messages, isLoading, send, reset };
+};
+
+const ChatBot: React.FC<{ conversation: ReturnType<typeof useConversation> }> = ({ conversation }) => {
+  const { isLoading, send, reset } = conversation;
+  const [greeting] = useState<Message[]>([
     {
-      id: '1',
+      id: 'greeting',
       role: 'assistant',
       content: "Hello! I'm your AI research assistant. Ask me in plain English about:\n\n- **A company** - what it does, how it makes money, recent results\n- **The news** - why a stock or the market moved\n- **Investing concepts** - P/E ratios, dividends, bonds, diversification\n- **Risks** - what to watch out for with a stock or sector\n\nI search the web for current information and cite my sources. This is educational research, not financial advice.",
       timestamp: new Date(),
     },
   ]);
+  const messages = [...greeting, ...conversation.messages];
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -29,44 +66,12 @@ const ChatBot: React.FC = () => {
   useEffect(() => {
     // The welcome message is read from its top; follow the conversation after that
     if (messages.length > 1) scrollToBottom();
-  }, [messages]);
+  }, [messages.length]);
 
-  const handleSend = async () => {
+  const handleSend = () => {
     if (!input.trim() || isLoading) return;
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: input,
-      timestamp: new Date(),
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
+    send(input.trim());
     setInput('');
-    setIsLoading(true);
-
-    try {
-      const response = await chatWithAI(input);
-      
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: response.response,
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-    } catch (error) {
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: (error as ApiError).message,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, errorMessage]);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   const quickQuestions = [
@@ -80,7 +85,17 @@ const ChatBot: React.FC = () => {
     <div className="h-full flex flex-col md:space-y-4">
       {/* Header */}
       <div className="[@media(max-height:500px)]:hidden px-4 pt-5 pb-4 border-b border-white/10 md:p-0 md:border-b-0">
-        <h2 className="text-[1.9rem] leading-tight">Research assistant</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[1.9rem] leading-tight">Research assistant</h2>
+          {messages.length > 1 && (
+            <button
+              onClick={reset}
+              className="shrink-0 px-3 py-2 text-sm border border-white/15 hover:bg-white/5 rounded-lg transition-colors"
+            >
+              Start over
+            </button>
+          )}
+        </div>
         <p className="text-white/75 mt-1 text-sm md:text-base">
           <span className="hidden md:inline">Ask about a company, a market term, or recent news. </span>Answers come from Claude, an AI model, and can be wrong.
         </p>

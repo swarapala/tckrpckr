@@ -3,7 +3,7 @@ import Settings from './Settings';
 import { Menu, X, TrendingUp, BarChart3, Briefcase, Newspaper, MessageSquare, Settings as SettingsIcon, Search, Filter, Star, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import MarketOverview from './MarketOverview';
 import News from './News';
-import ChatBot from './ChatBot';
+import ChatBot, { useConversation } from './ChatBot';
 import Screener from './Screener';
 import StockAnalysis from './StockAnalysis';
 import Portfolio from './Portfolio';
@@ -13,7 +13,7 @@ import { useResolvedTheme } from '../lib/preferences';
 import { APP_VERSION } from '../lib/version';
 import Wordmark from './Wordmark';
 import MarketStatus from './MarketStatus';
-import TickerTape from './TickerTape';
+import StockSearch from './StockSearch';
 import { useSidebarWidth, SIDEBAR_MAX, SIDEBAR_COLLAPSED } from '../lib/sidebarWidth';
 
 
@@ -28,6 +28,7 @@ const Dashboard: React.FC = () => {
   // On large screens a collapsed sidebar shows icons only; on phones it always opens full width
   const hideWhenCollapsed = sidebar.collapsed ? 'lg:hidden' : '';
   const { signOut, user } = useAuth();
+  const conversation = useConversation(); // kept here so it's still there after visiting another page
   const theme = useResolvedTheme();
 
   // Apply the chosen theme while signed in (sign-in pages always use the default look)
@@ -43,18 +44,10 @@ const Dashboard: React.FC = () => {
     contentRef.current?.scrollTo(0, 0);
   }, [currentView, selectedTicker]);
 
-  const lookUpTicker = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
-    const value = e.currentTarget.value.toUpperCase().trim();
-    if (!value) return;
-    if (value.length > 5) {
-      alert('Ticker symbols are usually 1 to 5 letters, for example AAPL or MSFT.');
-      return;
-    }
-    setSelectedTicker(value);
+  const openStock = (symbol: string) => {
+    setSelectedTicker(symbol);
     setCurrentView('analysis');
     setSearchOpen(false);
-    e.currentTarget.value = ''; // Clear search box
   };
 
   const navigationItems = [
@@ -121,9 +114,8 @@ const Dashboard: React.FC = () => {
         <span className="text-white/70 hidden lg:inline">Press / to search, 1–7 to switch pages</span>
       </div>
       <div className="flex items-center gap-4">
-        <a href="#" className="py-2 lg:py-0 hover:text-white transition-colors">Terms</a>
-        <a href="#" className="py-2 lg:py-0 hover:text-white transition-colors">Privacy</a>
-        <a href="https://github.com/swarapala/tckrpckr" target="_blank" rel="noopener noreferrer" className="py-2 lg:py-0 hover:text-white transition-colors">GitHub</a>
+        <a href="/terms" target="_blank" rel="noopener" className="py-2 lg:py-0 hover:text-white transition-colors">Terms</a>
+        <a href="/privacy" target="_blank" rel="noopener" className="py-2 lg:py-0 hover:text-white transition-colors">Privacy</a>
       </div>
     </div>
   );
@@ -291,17 +283,7 @@ const Dashboard: React.FC = () => {
           </div>
           {searchOpen && (
             <div className="sheet px-4 pb-3">
-              <input
-                type="text"
-                autoFocus
-                autoCapitalize="characters"
-                autoCorrect="off"
-                enterKeyHint="search"
-                placeholder="Ticker, like AAPL"
-                aria-label="Look up a stock by ticker"
-                className="w-full border rounded-lg px-4 py-2.5"
-                onKeyDown={lookUpTicker}
-              />
+              <StockSearch autoFocus onSelect={openStock} />
             </div>
           )}
         </header>
@@ -310,14 +292,9 @@ const Dashboard: React.FC = () => {
         <header className="hidden lg:flex min-h-16 py-2 gap-4 border-b border-white/10 items-center justify-between px-6 bg-chrome">
           <div className="relative flex items-center gap-4 flex-1 min-w-0 max-w-2xl">
             <Search className="hidden sm:block shrink-0 text-white/70" size={18} strokeWidth={1.75} />
-            <input
-              id="ticker-search"
-              type="text"
-              placeholder="Look up a ticker, like AAPL, and press Enter"
-              aria-label="Look up a stock by ticker"
-              className="flex-1 min-w-0 bg-white/5 border border-white/15 rounded-lg pl-4 pr-10 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
-              onKeyDown={lookUpTicker}
-            />
+            <div className="flex-1 min-w-0">
+              <StockSearch id="ticker-search" onSelect={openStock} />
+            </div>
           </div>
           <MarketStatus />
           <div className="flex items-center gap-4">
@@ -336,16 +313,6 @@ const Dashboard: React.FC = () => {
           </div>
         </header>
 
-        {/* The price strip needs width to be readable, so phones (upright or sideways) leave it out */}
-        <div className="hidden md:block [@media(max-height:500px)]:hidden">
-          <TickerTape
-            onSelect={(symbol) => {
-              setSelectedTicker(symbol);
-              setCurrentView('analysis');
-            }}
-          />
-        </div>
-
         {/* Content Area */}
         <div ref={contentRef} className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col ${currentView === 'chat' ? 'md:p-6' : 'px-4 py-6 md:p-6'}`}>
           <div className={currentView === 'chat' ? 'flex-1 min-h-0' : 'grow shrink-0'}>
@@ -358,7 +325,7 @@ const Dashboard: React.FC = () => {
           )}
           {currentView === 'portfolio' && <Portfolio />}
           {currentView === 'news' && <News />}
-          {currentView === 'chat' && <ChatBot />}
+          {currentView === 'chat' && <ChatBot conversation={conversation} />}
           {currentView === 'screener' && <Screener />}
           {currentView === 'watchlist' && <Watchlist />}
           {currentView === 'settings' && <Settings />}

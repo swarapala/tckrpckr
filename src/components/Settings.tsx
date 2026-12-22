@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { useAuth } from '../contexts/AuthContext';
 import {
   usePreferences,
@@ -41,7 +42,9 @@ function OptionButton({
 }
 
 const Settings: React.FC = () => {
-  const { user } = useAuth();
+  const { user, deleteAccount } = useAuth();
+  const [deleting, setDeleting] = useState(false);
+  const [typed, setTyped] = useState('');
   const prefs = usePreferences();
 
   return (
@@ -97,7 +100,45 @@ const Settings: React.FC = () => {
           <span className="text-white/75">Email</span>
           <span className="break-all">{user?.email}</span>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 mt-2 border-t border-white/10">
+          <span className="text-white/75">Delete your account, positions and watchlist</span>
+          <button
+            onClick={() => {
+              setTyped('');
+              setDeleting(true);
+            }}
+            className="px-4 py-2.5 border border-red-400 text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+          >
+            Delete account
+          </button>
+        </div>
       </section>
+
+      {deleting && (
+        <ConfirmDialog
+          title="Delete your account?"
+          confirmLabel="Delete account"
+          busyLabel="Deleting…"
+          confirmDisabled={typed.trim().toUpperCase() !== 'DELETE'}
+          onClose={() => setDeleting(false)}
+          onConfirm={async () =>
+            (await deleteAccount()) ? null : "Your account couldn't be deleted. Nothing was changed. Please try again later."
+          }
+        >
+          <p>Your account, positions and watchlist will be removed for good. This can't be undone.</p>
+          <label className="block">
+            <span className="block text-sm font-medium mb-2">Type DELETE to confirm</span>
+            <input
+              type="text"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="characters"
+              className="w-full border rounded-lg px-4 py-2.5"
+            />
+          </label>
+        </ConfirmDialog>
+      )}
 
       {/* Data sources */}
       <section className="bg-black rounded-xl p-4 md:p-6 border border-white/10">
