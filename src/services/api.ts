@@ -71,6 +71,11 @@ export interface PricePoint {
   low: number;
   close: number;
   volume: number;
+  /** Averages of the last 20 and 50 points, and Bollinger bands. Null if the stock is too new to have them. */
+  sma20: number | null;
+  sma50: number | null;
+  bandUpper: number | null;
+  bandLower: number | null;
 }
 
 export interface Mover {
