@@ -118,13 +118,15 @@ export const Privacy: React.FC = () => (
           sent to us.
         </li>
         <li>How many research assistant questions you've asked in the past hour and day, to keep to the limits.</li>
+        <li>Whether you've turned on the weekly email, and the last week it was sent.</li>
         <li>Your text size, color theme, menu width and sign-in, kept in your own browser.</li>
       </ul>
       <p>strikewiz never asks for your brokerage password, and it doesn't connect to your brokerage account.</p>
     </Section>
     <Section title="What it's used for">
       <p>
-        Only to run the site: to sign you in, show your portfolio, options and watchlist, and answer your questions. Your
+        Only to run the site: to sign you in, show your portfolio, options and watchlist, answer your questions, and send
+        the weekly email if you turn it on. Your
         information isn't sold, and there are no ads or advertising trackers.
       </p>
     </Section>
@@ -137,6 +139,10 @@ export const Privacy: React.FC = () => (
           conversation, to write an answer. Don't include private details, such as account numbers.
         </li>
         <li>Alpaca and Finnhub supply prices, company figures and news. They receive ticker symbols, not who asked.</li>
+        <li>
+          Resend delivers the weekly email, if you turn it on. It receives your email address and the email itself, which
+          lists the stocks you hold but not how many shares or what they're worth.
+        </li>
         <li>Google Fonts supplies the lettering, so your browser contacts Google when a page loads.</li>
       </ul>
     </Section>

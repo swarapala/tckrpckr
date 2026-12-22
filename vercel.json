@@ -4,6 +4,12 @@
       "maxDuration": 120
     }
   },
+  "crons": [
+    {
+      "path": "/api/weekly-email/send",
+      "schedule": "0 13 * * 6,0"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

@@ -274,3 +274,15 @@ export const chatWithAI = async (message: string, history: ChatTurn[] = []): Pro
     throw toApiError(error);
   }
 };
+
+/** The weekly email about the user's own stocks, as it looks for the last full week. */
+export const getWeeklyEmailPreview = () => get<{ subject: string; html: string }>('/weekly-email/preview');
+
+/** Sends that email to the user's own address now. */
+export async function sendWeeklyEmailTest(): Promise<{ sentTo: string }> {
+  try {
+    return (await client.post<{ sentTo: string }>('/weekly-email/test')).data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}

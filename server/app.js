@@ -5,6 +5,8 @@ const Anthropic = require('@anthropic-ai/sdk');
 const Alpaca = require('@alpacahq/alpaca-trade-api');
 const { cached, cachedEach, findSaved, isFresh, forget } = require('./cache');
 const { optionRoot, parseContract, isDate, optionQuote, optionPrice, optionPreviousClose } = require('./options');
+const { addDays } = require('./digest');
+const digestRoutes = require('./digestRoutes');
 const { withIndicators } = require('./indicators');
 const { normalizeTicker, trimAssets, searchSymbols } = require('./symbols');
 const { pickMetrics, shapeCompany, readFigures, SUMMARY_SYSTEM, summaryRequest, readSummary, answerText, citedSources } = require('./company');
@@ -137,6 +139,24 @@ app.get(['/health', '/api/health'], (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// The weekly email has its own sign-in checks, because the schedule and the unsubscribe link have no user
+app.use(
+  '/api/weekly-email',
+  digestRoutes({
+    supabaseUrl: SUPABASE_URL,
+    supabaseKey: SUPABASE_ANON_KEY,
+    requireUser,
+    rateLimit,
+    parseTicker: normalizeTicker,
+    data: {
+      marketDate: () => marketDate(),
+      getAssetInfo: (symbol) => getAssetInfo(symbol),
+      getWeekBars: (symbols, week) => getWeekBars(symbols, week),
+      getWeekNews: (symbol, week) => getWeekNews(symbol, week),
+    },
+  })
+);
+
 app.use(
   '/api',
   requireUser,
@@ -237,6 +257,36 @@ async function fetchYearStats(symbols) {
     });
   }
   return stats;
+}
+
+/** Daily bars for a trading week and the one before it, for the weekly email. Adjusted for splits. */
+async function getWeekBars(symbols, { monday, friday }) {
+  const fetchBars = (some) =>
+    alpaca.getMultiBarsV2(
+      some,
+      dataOptions({
+        start: addDays(monday, -7),
+        end: `${addDays(friday, 1)}T00:00:00Z`, // Friday evening in New York
+        timeframe: '1Day',
+        adjustment: 'split',
+      })
+    );
+  const result = new Map();
+  const add = (bars) => bars.forEach((list, symbol) => result.set(symbol, list));
+  for (let i = 0; i < symbols.length; i += 100) {
+    const some = symbols.slice(i, i + 100);
+    try {
+      add(await fetchBars(some));
+    } catch (error) {
+      // One ticker that Alpaca doesn't know fails the whole request, so ask for each on its own
+      console.error('Weekly prices, trying one at a time:', error?.message || error);
+      for (let j = 0; j < some.length; j += 10) {
+        const settled = await Promise.allSettled(some.slice(j, j + 10).map((symbol) => fetchBars([symbol])));
+        settled.forEach((outcome) => outcome.status === 'fulfilled' && add(outcome.value));
+      }
+    }
+  }
+  return result;
 }
 
 function quoteFromSnapshot(symbol, snap, stats) {
@@ -763,6 +813,15 @@ const getStockNews = (symbol) =>
     `news:stock:${symbol}`,
     15 * 60 * 1000,
     () => finnhubNews('company-news', { symbol, from: marketDate(-7), to: marketDate() }),
+    SHARED
+  );
+
+/** One trading week's articles about a stock, for the weekly email. */
+const getWeekNews = (symbol, { monday, friday }) =>
+  cached(
+    `news:week:${symbol}:${friday}`,
+    60 * 60 * 1000,
+    () => finnhubNews('company-news', { symbol, from: monday, to: friday }),
     SHARED
   );
 
