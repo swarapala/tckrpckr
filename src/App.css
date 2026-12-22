@@ -19,6 +19,7 @@
   --c-loss-soft: 158 34 34;
   --c-warn: 138 96 20;
   --c-line: 70 90 120; /* second chart line */
+  --c-band: 42 111 181; /* Bollinger bands */
   --c-brand: 16 74 55;
   --c-accent: 16 56 43;
   --c-accent-hover: 9 40 30;
@@ -56,6 +57,7 @@
   --c-loss-soft: 235 135 125;
   --c-warn: 212 176 108;
   --c-line: 150 172 210;
+  --c-band: 111 168 240;
   --c-brand: 140 196 168;
   --c-accent: 32 96 73;
   --c-accent-hover: 40 114 87;

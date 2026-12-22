@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import type { PricePoint } from '../services/api';
 import {
-  LineChart,
+  ComposedChart,
   Line,
   AreaChart,
   Area,
@@ -24,29 +25,27 @@ function useIsPhone() {
   return isPhone;
 }
 
-interface ChartDataPoint {
-  date: string;
-  close: number;
-  open: number;
-  high: number;
-  low: number;
-  volume: number;
+export interface ChartLines {
+  bollinger: boolean;
+  averages: boolean;
 }
 
 interface StockChartProps {
-  data: ChartDataPoint[] | undefined;
+  data: PricePoint[] | undefined;
   ticker: string;
+  /** Which lines are drawn. Kept by the page, so they stay as chosen when the chart reloads. */
+  lines: ChartLines;
+  onLinesChange: (lines: ChartLines) => void;
 }
 
-const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
-  const [showBollinger, setShowBollinger] = useState(false);
-  const [showSMA, setShowSMA] = useState(true);
+const StockChart: React.FC<StockChartProps> = ({ data, ticker, lines, onLinesChange }) => {
+  const { bollinger: showBollinger, averages: showSMA } = lines;
   const isPhone = useIsPhone();
   // Color tokens from App.css, so the chart follows the theme
   const token = (name: string, alpha = 1) => `rgb(var(--c-${name}) / ${alpha})`;
   const colors = {
     grid: token('fg', 0.12), axis: token('fg', 0.65), tooltipBg: token('surface'), tooltipBorder: token('fg', 0.2),
-    gain: token('gain'), loss: token('loss'), sma20: token('warn'), sma50: token('line'), band: token('fg', 0.5), volume: token('fg', 0.4),
+    gain: token('gain'), loss: token('loss'), sma20: token('warn'), sma50: token('line'), band: token('band'), volume: token('fg', 0.4),
   };
   const axisStyle = { fontSize: '13px', fontFamily: 'var(--font-text)' };
   const axisWidth = isPhone ? 58 : 70; // same for both charts, so they line up
@@ -63,50 +62,19 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
   const chartData = useMemo(() => {
     if (!data || data.length === 0) return [];
 
-    const calculateSMA = (period: number) => {
-      return data.map((point, idx) => {
-        if (idx < period - 1) return null;
-        const sum = data.slice(idx - period + 1, idx + 1).reduce((acc, p) => acc + p.close, 0);
-        return sum / period;
-      });
-    };
-
-    const calculateBollingerBands = (period = 20, stdDev = 2) => {
-      const sma = calculateSMA(period);
-      return data.map((point, idx) => {
-        if (idx < period - 1) return { upper: null, middle: null, lower: null };
-        
-        const slice = data.slice(idx - period + 1, idx + 1);
-        const mean = sma[idx];
-        if (mean === null) return { upper: null, middle: null, lower: null };
-        
-        const variance = slice.reduce((acc, p) => acc + Math.pow(p.close - mean, 2), 0) / period;
-        const std = Math.sqrt(variance);
-        
-        return {
-          upper: mean + stdDev * std,
-          middle: mean,
-          lower: mean - stdDev * std,
-        };
-      });
-    };
-
-    const sma20 = calculateSMA(20);
-    const sma50 = calculateSMA(50);
-    const bollinger = calculateBollingerBands(20, 2);
-
-    return data.map((point, idx) => ({
+    return data.map((point) => ({
       ...point,
-      sma20: sma20[idx],
-      sma50: sma50[idx],
-      bollingerUpper: bollinger[idx].upper,
-      bollingerMiddle: bollinger[idx].middle,
-      bollingerLower: bollinger[idx].lower,
+      band: point.bandLower != null && point.bandUpper != null ? [point.bandLower, point.bandUpper] : null,
       displayDate: isIntraday
         ? new Date(point.date).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
         : new Date(point.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }),
     }));
   }, [data, isIntraday]);
+
+  // The lines start at the left edge unless the stock is too new to have enough earlier prices
+  const first = data?.[0];
+  const linesCutShort =
+    !!first && ((showBollinger && first.bandUpper == null) || (showSMA && (first.sma20 == null || first.sma50 == null)));
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (!active || !payload || !payload.length) return null;
@@ -140,15 +108,15 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
               <span style={{ color: colors.sma50 }}>${data.sma50.toFixed(2)}</span>
             </div>
           )}
-          {showBollinger && data.bollingerUpper && (
+          {showBollinger && data.band && (
             <>
               <div className="flex justify-between gap-4">
-                <span className="text-white/75">BB Upper:</span>
-                <span className="text-white/80">${data.bollingerUpper.toFixed(2)}</span>
+                <span className="text-white/75">Upper band:</span>
+                <span style={{ color: colors.band }}>${data.bandUpper.toFixed(2)}</span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-white/75">BB Lower:</span>
-                <span className="text-white/80">${data.bollingerLower.toFixed(2)}</span>
+                <span className="text-white/75">Lower band:</span>
+                <span style={{ color: colors.band }}>${data.bandLower.toFixed(2)}</span>
               </div>
             </>
           )}
@@ -172,7 +140,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
           <input
             type="checkbox"
             checked={showBollinger}
-            onChange={(e) => setShowBollinger(e.target.checked)}
+            onChange={(e) => onLinesChange({ ...lines, bollinger: e.target.checked })}
             className="w-4 h-4 accent-emerald-700"
           />
           Bollinger bands
@@ -181,7 +149,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
           <input
             type="checkbox"
             checked={showSMA}
-            onChange={(e) => setShowSMA(e.target.checked)}
+            onChange={(e) => onLinesChange({ ...lines, averages: e.target.checked })}
             className="w-4 h-4 accent-emerald-700"
           />
           Moving averages (20 and 50)
@@ -189,7 +157,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
       </div>
 
       <ResponsiveContainer width="100%" height={isPhone ? 280 : 400}>
-        <LineChart data={chartData} margin={{ top: 5, right: isPhone ? 0 : 10, left: 0, bottom: 5 }}>
+        <ComposedChart data={chartData} margin={{ top: 5, right: isPhone ? 0 : 10, left: 0, bottom: 5 }}>
           <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="displayDate"
@@ -211,26 +179,16 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
           <Legend wrapperStyle={axisStyle} iconType="plainline" />
 
           {showBollinger && (
-            <>
-              <Line
-                type="monotone"
-                dataKey="bollingerUpper"
-                stroke={colors.band}
-                strokeWidth={1}
-                dot={false}
-                name="BB Upper"
-                strokeDasharray="5 5"
-              />
-              <Line
-                type="monotone"
-                dataKey="bollingerLower"
-                stroke={colors.band}
-                strokeWidth={1}
-                dot={false}
-                name="BB Lower"
-                strokeDasharray="5 5"
-              />
-            </>
+            <Area
+              type="monotone"
+              dataKey="band"
+              stroke={colors.band}
+              strokeWidth={1.5}
+              fill={colors.band}
+              fillOpacity={0.12}
+              activeDot={false}
+              name="Bollinger bands"
+            />
           )}
 
           {showSMA && (
@@ -248,6 +206,7 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
                 dataKey="sma50"
                 stroke={colors.sma50}
                 strokeWidth={1.5}
+                strokeDasharray="7 3"
                 dot={false}
                 name="SMA 50"
               />
@@ -262,8 +221,14 @@ const StockChart: React.FC<StockChartProps> = ({ data, ticker }) => {
             dot={false}
             name="Close"
           />
-        </LineChart>
+        </ComposedChart>
       </ResponsiveContainer>
+
+      {linesCutShort && (
+        <p className="text-sm text-white/70">
+          There aren't enough earlier prices for {ticker} to draw every line across the whole chart.
+        </p>
+      )}
 
       <ResponsiveContainer width="100%" height={isPhone ? 110 : 150}>
         <AreaChart data={chartData} margin={{ top: 5, right: isPhone ? 0 : 10, left: 0, bottom: 5 }}>

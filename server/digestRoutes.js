@@ -158,6 +158,23 @@ function digestRoutes({ supabaseUrl, supabaseKey, requireUser, rateLimit, parseT
     }
   });
 
+  // Whether the setup is complete, without showing any key. `database` also proves that CRON_SECRET is the
+  // key from supabase/weekly-email.sql, because the database refuses any other.
+  let checked = { at: 0, database: false };
+  router.get('/status', async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    if (secret && Date.now() - checked.at > 60 * 1000) {
+      checked = { at: Date.now(), database: false };
+      try {
+        await database('rpc/weekly_email_due', { body: { p_key: secret, p_week: lastWeek(data.marketDate()).friday } });
+        checked.database = true;
+      } catch (error) {
+        console.error('Weekly email setup check:', error.message);
+      }
+    }
+    res.json({ resendKey: sendingReady(), scheduleKey: !!secret, database: checked.database });
+  });
+
   // Vercel calls this on Saturday, and again on Sunday for anyone Saturday's run didn't reach
   router.get('/send', async (req, res) => {
     const secret = process.env.CRON_SECRET;
