@@ -31,6 +31,10 @@ const WeeklyEmail: React.FC = () => {
         Every Saturday morning: how each stock you hold moved that week, and the main headlines. It never includes your
         share counts or totals.
       </p>
+      <p className="text-white/75 mt-2">
+        Can't find it? Look in your spam folder or, in Gmail, the Promotions tab. Moving it to your inbox once helps later
+        ones arrive there.
+      </p>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
         <span aria-live="polite">
@@ -68,7 +72,7 @@ const WeeklyEmail: React.FC = () => {
 
       {test.data && !test.isPending && (
         <p role="status" className="mt-3 break-words">
-          Sent to {test.data.sentTo}. If it isn't there in a few minutes, look in your spam folder.
+          Sent to {test.data.sentTo}. It can take a few minutes to arrive.
         </p>
       )}
       {problem && (
